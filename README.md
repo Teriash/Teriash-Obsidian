@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.3 (alpha)
+# Teriash Obsidian — v0.1.4 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -99,3 +99,11 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
   ukrytego czatu, ponowne pokazanie, obie osie zmiany rozmiaru, pole wpisywania
   osadzone w czacie i obok niego. Nie wykonano testów w zalogowanej grze —
   rzeczywiste selektory oraz wygląd/klikalność wszystkich okien wymagają weryfikacji.
+
+## Zmiany w v0.1.4
+- Pole wpisywania jest przypięte do dolnej krawędzi okna czatu, a nie
+  do pierwotnego położenia jego osobnego kontenera. Szerokość i położenie
+  dopasowują się do historii czatu, również przy zmianie rozmiaru.
+- Zachowane ustawienia rozmiaru, przesuwanie grupy oraz natywne chowanie C.
+  Poprawka nie zmienia kolorystyki ani innych paneli.
+- Sprawdzono składnię i symulacje układu; nie testowano w zalogowanej grze.

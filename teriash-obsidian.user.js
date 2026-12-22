@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.1.3
+// @version      0.1.4
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.1.3';
+  const VERSION = '0.1.4';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -843,6 +843,12 @@ html.to-active body .shop-wrapper.shop-wrapper :is(.bottom-bar-wrapper,.bottom-b
     sizedChatNodes.add(n);n.setAttribute('data-to-chat-size',kind);
     n.style.setProperty('--to-chat-w',Math.max(1,w/scale.x)+'px');
     if(h!=null)n.style.setProperty('--to-chat-h',Math.max(1,h/scale.y)+'px');
+    // These are inherited CSS variables. A nested composer must start with
+    // its own zero offset, not the translation of its resized parent.
+    if(kind==='window'||kind==='input'){
+      n.style.setProperty('--to-chat-anchor-x','0px');
+      n.style.setProperty('--to-chat-anchor-y','0px');
+    }
   }
   function chatLimits(w,h,g){
     return {width:Math.round(Math.min(Math.max(180,w),Math.max(80,g.right-g.left-16))),
@@ -851,33 +857,59 @@ html.to-active body .shop-wrapper.shop-wrapper :is(.bottom-bar-wrapper,.bottom-b
   function setChatAnchor(n,target){
     const sc=scaleOf(n);if(!sc)return;
     const r=n.getBoundingClientRect();
-    const x=(parseFloat(n.style.getPropertyValue('--to-chat-anchor-x'))||0)+(target.left-r.left)/sc.x;
-    const y=(parseFloat(n.style.getPropertyValue('--to-chat-anchor-y'))||0)+(target.bottom-r.bottom)/sc.y;
-    n.style.setProperty('--to-chat-anchor-x',x+'px');n.style.setProperty('--to-chat-anchor-y',y+'px');
+    const dx=target.left-r.left,dy=target.bottom-r.bottom;
+    if(Math.abs(dx)>.1)n.style.setProperty('--to-chat-anchor-x',((parseFloat(n.style.getPropertyValue('--to-chat-anchor-x'))||0)+dx/sc.x)+'px');
+    if(Math.abs(dy)>.1)n.style.setProperty('--to-chat-anchor-y',((parseFloat(n.style.getPropertyValue('--to-chat-anchor-y'))||0)+dy/sc.y)+'px');
   }
   const CHAT_INPUT='.chat-input-wrapper';
   function chatInputs(pane,nodes){return [...new Set([...nodes.filter(n=>n.matches(CHAT_INPUT)),...pane.querySelectorAll(CHAT_INPUT)])];}
+  // The actual history window is the single source of truth for the
+  // composer. The original composer coordinates are never persisted or used
+  // as an anchor: the NI can position it in an entirely separate container.
+  function dockChatInputs(pane,inputs){
+    const p=pane.getBoundingClientRect();
+    for(const n of inputs){
+      if(!rendered(n)||!n.hasAttribute('data-to-chat-size'))continue;
+      const r=n.getBoundingClientRect();
+      // When the composer is already a child of the chat window, keep it
+      // inside its bottom edge. Separate native composers go directly below.
+      setChatAnchor(n,{left:p.left,bottom:p.bottom+(pane.contains(n)?0:r.height)});
+    }
+  }
   function applyChatSize(nodes){
-    if(!cfg.chatSize)return;
     const pane=nodes.find(n=>n.matches('.new-chat-window')&&rendered(n));
     if(!pane)return;
-    const r=pane.getBoundingClientRect(),size=chatLimits(cfg.chatSize.width,cfg.chatSize.height,screenBox());
+    const r=pane.getBoundingClientRect(),g=screenBox();
+    const inputs=chatInputs(pane,nodes).filter(rendered);
+    const externalHeight=Math.max(0,...inputs.filter(n=>!pane.contains(n)).map(n=>n.getBoundingClientRect().height));
+    const size=cfg.chatSize?chatLimits(cfg.chatSize.width,cfg.chatSize.height,g):{width:r.width,height:r.height};
+    // Reserve room for the separate composer before clamping the group.
+    size.height=Math.min(size.height,Math.max(60,g.bottom-g.top-10-externalHeight));
     const dx=size.width-r.width,dy=size.height-r.height;
     const viewports=[...pane.querySelectorAll('.scroll-wrapper,.chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper')].filter(n=>{
-      const a=n.getBoundingClientRect();return rendered(n)&&a.height>r.height*.45&&a.width>r.width*.55&&a.height<=r.height+3;
+      const a=n.getBoundingClientRect();return rendered(n)&&a.height>r.height*.45&&a.width>r.width*.55&&a.height<=r.height+3&&!inputs.some(i=>n.contains(i));
     }).map(n=>({n,r:n.getBoundingClientRect()}));
-    const inputs=chatInputs(pane,nodes).filter(rendered).map(n=>({n,r:n.getBoundingClientRect()}));
-    markChat(pane,'window',size.width,size.height);
-    for(const {n,r:a} of viewports){
-      const b=n.getBoundingClientRect();
-      if(Math.abs(b.width-(a.width+dx))>2||Math.abs(b.height-(a.height+dy))>2)markChat(n,'viewport',a.width+dx,a.height+dy);
+    if(cfg.chatSize||Math.abs(dy)>.1){
+      markChat(pane,'window',size.width,size.height);
+      for(const {n,r:a} of viewports){
+        const b=n.getBoundingClientRect();
+        if(Math.abs(b.width-(a.width+dx))>2||Math.abs(b.height-(a.height+dy))>2)markChat(n,'viewport',a.width+dx,a.height+dy);
+      }
+      setChatAnchor(pane,r);
     }
-    for(const {n,r:a} of inputs)markChat(n,'input',a.width+dx,null);
-    // Anchor the parent first, then each composer in screen coordinates.
-    // This works for native bottom-anchored, top-anchored AND nested inputs.
-    // Applying a height delta to the input before moving the parent double-counted it.
-    setChatAnchor(pane,r);
-    for(const {n,r:a} of inputs)setChatAnchor(n,a);
+    const p=pane.getBoundingClientRect();
+    for(const n of inputs)markChat(n,'input',p.width,null);
+    dockChatInputs(pane,inputs);
+    // A native nested composer occupies the last row of the history panel.
+    // Avoid letting the message viewport render underneath it.
+    const nested=inputs.filter(n=>pane.contains(n));
+    if(nested.length){
+      const edge=Math.min(...nested.map(n=>n.getBoundingClientRect().top));
+      for(const {n} of viewports){
+        const b=n.getBoundingClientRect();
+        if(b.bottom>edge+1&&edge>b.top)markChat(n,'viewport',b.width,edge-b.top);
+      }
+    }
   }
   function resetChatOffsets(nodes){
     for(const n of nodes){if(!rendered(n))continue;n.removeAttribute('data-to-moved');n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');}
@@ -906,11 +938,9 @@ html.to-active body .shop-wrapper.shop-wrapper :is(.bottom-bar-wrapper,.bottom-b
       const delta=clampDelta(b,wanted.x,wanted.y);
       moveGroup(nodes,delta);if(chatResize)chatResize.effective=delta;
     }
-    // During a drag of the resize handle, the composer has a fixed screen
-    // position. Correct residual native reflow after all translations.
-    if(chatResize){
-      for(const n of inputs){const anchor=chatResize.inputs.get(n);if(anchor)setChatAnchor(n,anchor);}
-    }
+    // Re-dock after the final group movement in case the composer and history
+    // have different native containing blocks or UI scale.
+    dockChatInputs(pane,inputs);
     for(const n of all)n.setAttribute('data-to-chat-ready','');
     unclipChat(nodes);
     for(const {n,top,bottom} of scroll)if(n.isConnected)n.scrollTop=bottom?n.scrollHeight-n.clientHeight:top;
@@ -951,8 +981,7 @@ html.to-active body .shop-wrapper.shop-wrapper :is(.bottom-bar-wrapper,.bottom-b
     if(!pane)return;
     e.preventDefault();e.stopPropagation();
     const r=pane.getBoundingClientRect();
-    const nodes=groups.get('chat')||[];
-    chatResize={pointerId:e.pointerId,x:e.clientX,y:e.clientY,width:r.width,height:r.height,anchor:r,inputs:new Map(chatInputs(pane,nodes).filter(rendered).map(n=>[n,n.getBoundingClientRect()])),effective:null};
+    chatResize={pointerId:e.pointerId,x:e.clientX,y:e.clientY,width:r.width,height:r.height,anchor:r,effective:null};
     resizeHandle.setPointerCapture(e.pointerId);
   }
   function moveChatResize(e){
