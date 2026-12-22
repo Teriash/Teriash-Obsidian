@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.1
+// @version      0.2.2
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.1';
+  const VERSION = '0.2.2';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -57,6 +57,7 @@
   let host = null, shadow = null, controls = null, handleLayer = null, resizeHandle = null, bagHost = null, bagToggle = null, menuOpen = false;
   const sizedChatNodes=new Set(), alignedModuleNodes=new Set(), realLayoutNodes=new Set();
   let inventoryLayoutFallback=false,itemPointerDown=false,pendingItemLayout=false,itemUnlockTimer=0;
+  let guardedMapLayer=null, nativeMapDiagnostic=false,pendingMapResize=false;
   let chatLayout=null, booted=false, chatRefresh=false, chatStyleObserver=null;
   const chatInline=new Map();
   function readSettings() {
@@ -321,8 +322,8 @@ html.to-active .game-window-positioner .main-column .stats-wrapper .header-title
   border-color:transparent!important;border-image:none!important;box-shadow:none!important;background:transparent!important;
 }
 /* Keep the real browser and NI input path intact while an item is held.
-   Outside a drag, click-through survives on unrelated panels. In the native
-   inventory mode the right column remains entirely under NI hit-testing. */
+   Outside a drag, click-through works in the empty right column regardless
+   of whether inventory geometry is native or floating. */
 html.to-active:not(.to-item-hold) .game-window-positioner :is(.positioner.top,.positioner.bottom,.positioner.left):not(:has(.main-column,.positioner.right,.inventory_wrapper,.inventory-wrapper)),
 html.to-active:not(.to-item-hold) .game-window-positioner :is(.positioner.top,.positioner.bottom,.positioner.left) > :is(.content,.background,.bg,.border):not(:has(.main-column,.positioner.right,.inventory_wrapper,.inventory-wrapper)),
 html.to-active:not(.to-item-hold) .game-window-positioner :is(.chat-layer,.bottom-panel-of-bottom-positioner,.main-buttons-container,.top-buttons,.right-buttons,.left-buttons):not(:where(.main-column *,.positioner.right *)),
@@ -331,14 +332,14 @@ html.to-active:not(.to-item-hold) .game-window-positioner :is(.bottom-panel-grap
 html.to-active:not(.to-item-hold) .game-window-positioner .interface-layer :is(.positioner.top,.positioner.bottom,.positioner.left) > .content > .border:empty {
   pointer-events:none!important;
 }
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner :is(.positioner.right,.main-column,.inventory_wrapper,.inventory-wrapper,.character_wrapper),
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner :is(.main-column,.positioner.right) > :is(.content,.background,.bg,.border),
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner :is(.main-column,.positioner.right) > .content > :is(.background,.bg,.border),
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner :is(.inventory-grid-bg:empty,.bags-navigation-bg:empty,[data-to-pass]):is(.main-column *,.positioner.right *) {
+html.to-active:not(.to-item-hold) .game-window-positioner :is(.positioner.right,.main-column,.inventory_wrapper,.inventory-wrapper,.character_wrapper),
+html.to-active:not(.to-item-hold) .game-window-positioner :is(.main-column,.positioner.right) > :is(.content,.background,.bg,.border),
+html.to-active:not(.to-item-hold) .game-window-positioner :is(.main-column,.positioner.right) > .content > :is(.background,.bg,.border),
+html.to-active:not(.to-item-hold) .game-window-positioner :is(.inventory-grid-bg:empty,.bags-navigation-bg:empty,[data-to-pass]):is(.main-column *,.positioner.right *) {
   pointer-events:none!important;
 }
-/* Do not force pointer-events on native inventory items or drag helpers in
-   native mode. The floating option is experimental. */
+/* Restore actual UI hit targets during ordinary play. Leave drag helpers
+   to the native client during the held-item gesture. */
 html.to-active:not(.to-item-hold) .game-window-positioner :is(.positioner,.chat-layer) :where(
   .hud-container,.mini-map,.mini-map-controller,.new-chat-window,.chat-input-wrapper,
   .widget-button,.button,.btn,.usable-slot,.skill-usable-slot,.hp-indicator,.hp-indicator-wrapper,
@@ -347,10 +348,18 @@ html.to-active:not(.to-item-hold) .game-window-positioner :is(.positioner,.chat-
   .menu-item,.card-button-test,.chat-channel-card,.magic-input-wrapper,.control-wrapper,
   [tip-id],[data-tip-type],[role="button"],button,input,textarea,select,a,[contenteditable="true"]
 ):not(:where(.main-column,.main-column *,.positioner.right,.positioner.right *,.inventory_wrapper *,.inventory-wrapper *,.inventory-grid *,.bag-slot-wrapper *,.item,.item *)) {pointer-events:auto!important;}
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner :is(.main-column,.positioner.right) :where(
-  .inventory-grid,.inventory_wrapper,.inventory-wrapper,.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.stats-wrapper,
+html.to-active:not(.to-item-hold) .game-window-positioner :is(.main-column,.positioner.right) :where(
+  .inventory-grid,.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.stats-wrapper,
   .widget-button,.button,.btn,.item,.slot,.item-slot,[tip-id],[data-tip-type],[role="button"],button,input,textarea,select,a
 ):not(:where(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item,.ui-draggable-dragging *,.dragged-item *,.drag-helper *,.item-dragging *,.dragging-item *,.dragging.item *)) {pointer-events:auto!important;}
+/* The full-size canvas extends behind the right-hand HUD. During an item
+   gesture only, do not let the game layer compete with a real bag/grid/
+   equipment drop target. The map is still drawn at the same size, and
+   actual map drops remain owned by NI. */
+html.to-active .game-window-positioner .game-layer[data-to-drop-guard],
+html.to-active .game-window-positioner .game-layer[data-to-drop-guard] #GAME_CANVAS {
+  pointer-events:none!important;
+}
 /* A resizable chat retains its bottom edge and native controls. */
 html.to-active .game-window-positioner [data-to-chat-size] {
   box-sizing:border-box!important;width:var(--to-chat-w)!important;max-width:none!important;min-width:0!important;
@@ -635,7 +644,7 @@ html.to-active body .game-window-positioner :is(.bags-navigation,.bags-navigatio
   background:transparent!important;border-color:transparent!important;border-image:none!important;
   box-shadow:none!important;outline:none!important;
 }
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner .main-column .bags-navigation:not([data-to-bag-row]) {pointer-events:none!important;}
+html.to-active:not(.to-item-hold) .game-window-positioner .main-column .bags-navigation:not([data-to-bag-row]) {pointer-events:none!important;}
 html.to-active body .game-window-positioner .bag-slot-wrapper:not(.item) {
   background-color:transparent!important;border-color:transparent!important;border-image:none!important;
   box-shadow:none!important;outline:none!important;
@@ -701,7 +710,7 @@ html.to-active .game-window-positioner [data-to-native-grid-texture] {
 }
 /* Native weapon-set and willingness-to-fight controls remain interactive
    and sit over their original empty corner slots, inside the equipment card. */
-html.to-active:not(.to-item-hold):not(.to-native-inv) .game-window-positioner [data-to-eq-control] {
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-eq-control] {
   pointer-events:auto!important;z-index:3!important;
 }
 
@@ -781,6 +790,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     conflict.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     window.addEventListener('resize',onResize,{passive:true});
     document.addEventListener('pointerdown',beginNativeItemPointer,true);
+    document.addEventListener('pointermove',updateItemDropGuard,{capture:true,passive:true});
     document.addEventListener('pointerup',endNativeItemPointer,true);
     document.addEventListener('mouseup',endNativeItemPointer,true);
     document.addEventListener('dragend',endNativeItemPointer,true);
@@ -859,7 +869,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     if (next===game) return;
     rollbackMap('Natywny rozmiar mapy',false);
     cancelDrag();cancelChatResize(); observer?.disconnect();sizeObserver?.disconnect();
-    clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;clearGroups();host?.remove();bagHost?.remove();host=shadow=controls=handleLayer=resizeHandle=bagHost=bagToggle=null;game=next;gameCanvas=game?.querySelector('#GAME_CANVAS')||null;
+    clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;setDropGuard(null);nativeMapDiagnostic=false;pendingMapResize=false;clearGroups();host?.remove();bagHost?.remove();host=shadow=controls=handleLayer=resizeHandle=bagHost=bagToggle=null;game=next;gameCanvas=game?.querySelector('#GAME_CANVAS')||null;
     active=false;rootState();
     if (!game)return;
     makeControls();
@@ -888,27 +898,67 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     const on=rootState();if(!game)return;
     if(active!==on) {
       active=on;
-      if(!active){clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;rootState();cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
+      if(!active){clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;setDropGuard(null);nativeMapDiagnostic=false;pendingMapResize=false;rootState();cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
       else {queueLayout();scheduleFullMap();styleExistingWindows();}
     }
     if(host)host.hidden=!active&&!cfg.showLauncher&&!menuOpen;
     renderMenu();
   }
+  // The target has to be in the actual native inventory, not merely in a
+  // broad right-column bounding box. Ignore foreign modals and drag ghosts.
+  const DROP_TARGETS='.inventory-grid,.bag-slot-wrapper,.eq-slot';
+  const DROP_REGION='.main-column,.positioner.right,.inventory_wrapper,.inventory-wrapper,.character_wrapper,.interface-element-equipment,.interface-element-equipment-with-additional-bag';
+  const DROP_GHOST='.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item';
+  const DROP_BLOCK='.border-window,.loot-window,.shop-wrapper,.dialogue-window,.popup-menu,.tip-layer,.sticky-tips-layer';
+  function nativeDropTargetAt(x,y){
+    if(!game||cfg.hideInventory||!Number.isFinite(x)||!Number.isFinite(y))return null;
+    // elementsFromPoint returns the full real browser hit stack, even with
+    // a drag preview above the slot. Never synthesize drop/click events.
+    for(const n of document.elementsFromPoint(x,y)){
+      if(!game.contains(n))continue;
+      if(n.closest(DROP_GHOST))continue;
+      if(n.closest('.tip-layer,.sticky-tips-layer'))continue;
+      if(n.closest(DROP_BLOCK))return null;
+      const t=n.closest(DROP_TARGETS);
+      if(!t||!t.closest(DROP_REGION)||!game.contains(t))continue;
+      if(cfg.collapseBags&&t.matches('.inventory-grid,.bag-slot-wrapper'))continue;
+      const r=t.getBoundingClientRect();
+      if(r.width<=2||r.height<=2||x<r.left||x>=r.right||y<r.top||y>=r.bottom||getComputedStyle(t).visibility==='hidden')continue;
+      return t;
+    }
+    return null;
+  }
+  function setDropGuard(layer){
+    if(layer===guardedMapLayer)return;
+    guardedMapLayer?.removeAttribute('data-to-drop-guard');
+    guardedMapLayer=layer;
+    if(layer)layer.setAttribute('data-to-drop-guard','');
+  }
+  function updateItemDropGuard(e){
+    if(!active||!itemPointerDown)return;
+    const target=nativeDropTargetAt(e.clientX,e.clientY);
+    // Guard only an expanded map: leave the original NI map input unchanged.
+    const layer=target&&mapState?.layer?.isConnected?mapState.layer:null;
+    setDropGuard(layer);
+  }
   function beginNativeItemPointer(e){
     if(!active||e.button!==0||!game?.contains(e.target))return;
     if(e.target.closest?.('.item,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
       clearTimeout(itemUnlockTimer);itemUnlockTimer=0;
-      itemPointerDown=true;rootState();positionBagToggle();
+      itemPointerDown=true;rootState();positionBagToggle();updateItemDropGuard(e);
     }
   }
-  function endNativeItemPointer(){
+  function endNativeItemPointer(e){
     if(!itemPointerDown)return;
+    if(e?.type==='pointerup'||e?.type==='mouseup'||e?.type==='dragend')updateItemDropGuard(e);
+    if(e?.type==='blur'||e?.type==='pointercancel')setDropGuard(null);
     clearTimeout(itemUnlockTimer);
     // pointerup precedes native mouseup; keep the native hit-test rules
     // through all native drop handlers and their immediate callbacks.
     itemUnlockTimer=setTimeout(()=>{
-      itemUnlockTimer=0;itemPointerDown=false;rootState();positionBagToggle();
+      itemUnlockTimer=0;itemPointerDown=false;setDropGuard(null);rootState();positionBagToggle();
       if(pendingItemLayout){pendingItemLayout=false;queueLayout();}
+      if(pendingMapResize){pendingMapResize=false;onResize();}
     },120);
   }
   function queueLayout() {
@@ -1796,9 +1846,10 @@ input[type=checkbox]{accent-color:#858a93}
 <button id="reset">Przywróć położenie</button>
 <label class="sep">Ukryj ekwipunek <input id="inv" type="checkbox"></label>
 <label>Zwiń torby i przedmioty <input id="fold-bags" type="checkbox"></label>
-<label title="Zalecane: położenie i obsługa kliknięć NI. Odznacz, aby eksperymentalnie przesuwać ekwipunek.">Zgodność ekwipunku z NI <input id="native-inventory" type="checkbox"></label>
+<label title="Natywne położenie NI. Odznacz, aby eksperymentalnie przesuwać ekwipunek. Klikalność mapy pozostaje niezależna.">Zgodność ekwipunku z NI <input id="native-inventory" type="checkbox"></label>
 <label>Ukryj czat <input id="chat" type="checkbox"></label>
 <div class="status sep" id="mapstatus"></div>
+<button id="map-diag" title="Tymczasowy test do odświeżenia gry, porównuje upuszczanie na natywnej mapie.">Test natywnej mapy</button>
 <small>Złap prawy górny narożnik czatu, aby zmienić jego rozmiar.</small>
 <button id="reset-chat">Przywróć rozmiar czatu</button>
 <label class="sep">Ikona ustawień <input id="launcher" type="checkbox"></label>
@@ -1825,6 +1876,7 @@ input[type=checkbox]{accent-color:#858a93}
     el('native-inventory').addEventListener('change',e=>{cfg.nativeInventory=e.target.checked;rootState();save();queueLayout();renderMenu();});
     el('chat').addEventListener('change',e=>{cancelChatResize();cfg.hideChat=e.target.checked;save();applyState();queueLayout();});
     el('launcher').addEventListener('change',e=>{cfg.showLauncher=e.target.checked;save();renderMenu();});
+    el('map-diag').addEventListener('click',toggleNativeMapDiagnostic);
     el('reset-chat').addEventListener('click',()=>{cancelChatResize();cfg.chatSize=null;rootState();save();queueLayout();});
     resizeHandle.addEventListener('pointerdown',beginChatResize);
     resizeHandle.addEventListener('pointermove',moveChatResize);
@@ -1841,8 +1893,8 @@ input[type=checkbox]{accent-color:#858a93}
     el('inv').checked=cfg.hideInventory;el('fold-bags').checked=cfg.collapseBags;el('native-inventory').checked=cfg.nativeInventory;el('chat').checked=cfg.hideChat;el('launcher').checked=cfg.showLauncher;
     for(const id of ['opacity','edit','reset','inv','fold-bags','native-inventory','chat','reset-chat'])el(id).disabled=!active;
     el('edit').textContent=editing?'Zakończ przesuwanie':'Przesuwaj panele';
-    el('mapstatus').textContent=mapStatus;positionBagToggle();
-    el('status').textContent=document.documentElement.classList.contains('tg-v2')?'Wyłącz Galaxy, aby uruchomić Obsidian.':!active?'Motyw wyłączony.':editing?'Przeciągnij uchwyty nad panelami.':inventoryLayoutFallback?'Natywne położenie ekwipunku (wykryto niezgodność geometrii).':cfg.nativeInventory?'Natywne położenie i kliknięcia ekwipunku. Motyw pozostaje aktywny.':'Eksperymentalne przesuwanie ekwipunku. Układ zapisywany lokalnie.';
+    el('mapstatus').textContent=mapStatus;el('map-diag').disabled=!active||itemPointerDown;el('map-diag').textContent=nativeMapDiagnostic?'Zakończ test – pełna mapa':'Test natywnej mapy';positionBagToggle();
+    el('status').textContent=document.documentElement.classList.contains('tg-v2')?'Wyłącz Galaxy, aby uruchomić Obsidian.':!active?'Motyw wyłączony.':editing?'Przeciągnij uchwyty nad panelami.':inventoryLayoutFallback?'Natywne położenie ekwipunku (wykryto niezgodność geometrii).':cfg.nativeInventory?'Natywne położenie ekwipunku. Mapa klikalna w wolnych miejscach.':'Eksperymentalne przesuwanie ekwipunku. Układ zapisywany lokalnie.';
   }
   function showHandles() {
     if(!handleLayer||drag||chatResize)return;
@@ -1925,7 +1977,19 @@ input[type=checkbox]{accent-color:#858a93}
   // Automatic native viewport expansion. CSS only changes the containing geometry.
   // The native resize handler must actually allocate a larger canvas and maintain
   // its coordinate scale. Otherwise the entire attempt is reverted.
+  function toggleNativeMapDiagnostic(){
+    if(!active||itemPointerDown)return;
+    nativeMapDiagnostic=!nativeMapDiagnostic;
+    if(nativeMapDiagnostic){
+      rollbackMap('TEST: natywna mapa (tymczasowo)',true);
+      queueLayout();
+    }else{
+      mapStatus='Przygotowywanie pełnej mapy…';
+      scheduleFullMap(100);renderMenu();
+    }
+  }
   function rollbackMap(message,notifyNative) {
+    setDropGuard(null);
     clearTimeout(mapTimer);clearTimeout(mapStartTimer);mapTimer=mapStartTimer=0;
     const state=mapState;mapState=null;mapBusy=false;mapStatus=message;
     if(state){
@@ -1936,7 +2000,8 @@ input[type=checkbox]{accent-color:#858a93}
     renderMenu();
   }
   function scheduleFullMap(delay=350,reset=true){
-    if(!active)return;
+    if(!active||nativeMapDiagnostic)return;
+    if(itemPointerDown){pendingMapResize=true;return;}
     if(reset)mapRetries=0;
     clearTimeout(mapStartTimer);
     mapStartTimer=setTimeout(()=>{mapStartTimer=0;tryExpandMap();},delay);
@@ -1947,6 +2012,8 @@ input[type=checkbox]{accent-color:#858a93}
     if(active&&mapRetries<5){mapRetries++;scheduleFullMap(250*mapRetries,false);}
   }
   function onResize() {
+    if(itemPointerDown){pendingMapResize=true;return;}
+    if(nativeMapDiagnostic){queueLayout();return;}
     if(mapBusy){queueLayout();return;}
     if(mapState){
       const r=mapState.layer.getBoundingClientRect(),g=screenBox();
@@ -1957,7 +2024,8 @@ input[type=checkbox]{accent-color:#858a93}
     queueLayout();
   }
   function tryExpandMap() {
-    if(!active||mapBusy||mapState)return;
+    if(!active||mapBusy||mapState||nativeMapDiagnostic)return;
+    if(itemPointerDown){pendingMapResize=true;return;}
     const canvas=game.querySelector('#GAME_CANVAS'),layer=canvas?.closest('.game-layer'),parent=layer?.offsetParent;
     const fail=msg=>retryFullMap(msg);
     let engine;try{engine=page.Engine;}catch(_){return fail('Brak dostępu do silnika NI.');}

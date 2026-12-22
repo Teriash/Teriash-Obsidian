@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.1 (alpha)
+# Teriash Obsidian — v0.2.2 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -277,3 +277,40 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
   setTimeout(() => events.forEach(t => document.removeEventListener(t, log, true)), 30000);
 })();
 ```
+
+## v0.2.2 — prawe kliknięcia i rzeczywisty obszar upuszczania
+
+- W zwykłej rozgrywce puste miejsca prawej kolumny znów przepuszczają
+  kliknięcia na mapę, niezależnie od ustawienia zgodności położenia.
+  Przycisk Torby, siatka, wyposażenie, statystyki i widgety zachowują
+  własne obszary interakcji. Wyłączone/zwinięte panele pozostają ukryte.
+- W trakcie przeciągania sprawdzana jest rzeczywista lista elementów pod
+  kursorem. Jeżeli jest tam widoczny natywny slot wyposażenia, siatka
+  torby albo ikona torby, powiększona warstwa mapy nie uczestniczy w
+  trafianiu myszą. Obraz mapy nie zmienia rozmiaru. Poza tymi celami oraz
+  po zakończeniu przeciągania mapa ma natywną obsługę. Nie generujemy
+  żadnego syntetycznego zdarzenia ani nie zmieniamy logiki wyrzucania.
+- W trakcie trzymania przedmiotu odroczono też próby ponownego
+  powiększenia mapy. Wygląd toreb, siatki i pozostałych paneli bez zmian.
+- Przycisk **Test natywnej mapy** pod statusem mapy jest jednorazową
+  diagnostyką sesji, nie ustawieniem rozmiaru. Tymczasowo przywraca
+  oryginalną geometrię mapy, pozostawiając motyw włączony. Ponowne
+  naciśnięcie lub odświeżenie gry przywraca tryb pełnej mapy.
+- Test lokalny: składnia, rozdzielenie zgodności od klikalności,
+  rozpoznawanie slotu/torby/mapy/okna modalnego, zwinięte torby,
+  zakończenie ochrony i odroczony resize. Bez weryfikacji na żywym NI.
+  Mechanizm zabezpiecza DOM hit-testing, ale jeżeli Engine klasyfikuje
+  upuszczenie na podstawie swoich współrzędnych mapy, konieczna jest
+  dalsza diagnostyka (test poniżej).
+
+### Szybki test błędu
+
+1. Na pełnej mapie kliknij puste pole po prawej stronie, a następnie
+   przełóż tani przedmiot w obrębie jednej torby i spróbuj przełożyć go
+   do innej torby/ekwipunku. Nie zatwierdzaj komunikatu wyrzucania.
+2. Jeśli pojawia się nadal, kliknij O → Test natywnej mapy i powtórz
+   tę samą próbę. Zgłoś, czy bez pełnej mapy błąd nadal występuje.
+   Nie trzeba pozostawiać tego trybu na stałe.
+3. Jeżeli problem występuje w obu przypadkach, porównaj z całkowicie
+   wyłączonym Obsidian i odświeżoną grą. Wynik pozwoli ustalić,
+   czy przyczyna leży w rozszerzonej mapie, czy w innym elemencie.
