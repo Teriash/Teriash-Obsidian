@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.4
+// @version      0.2.5
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.4';
+  const VERSION = '0.2.5';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -49,7 +49,7 @@
   const GROUP_SELECTOR = [...new Set(GROUPS.map(g=>g.selector))].join(',');
   const ACTION_PARTS = '.hp-indicator-wrapper,.hp-indicator,.exp-bar-wrapper,.bottom-panel-pointer-bg,.slots,.skill-usable-slots,.lagmeter,.battle-bars-wrapper';
   const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu';
-  const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,nativeInventory:true,inventoryModeVersion:2,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null};
+  const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,nativeInventory:true,inventoryModeVersion:2,bagPositionVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
   let cfg = readSettings(), editing = false, game = null, gameCanvas = null, active = false;
   let mapState = null, mapBusy = false, mapTimer = 0, mapStartTimer = 0, mapRetries = 0, mapStatus = 'Przygotowywanie pełnej mapy…';
@@ -61,6 +61,7 @@
   const nativeDropHooks=new WeakMap();
   let chatLayout=null, booted=false, chatRefresh=false, chatStyleObserver=null;
   const chatInline=new Map();
+  const chatHitSurfaces=new WeakSet(),chatMapClickHooks=new WeakMap();
   function readSettings() {
     let v={};
     try { v = GM_getValue(KEY,{}) || {}; } catch (_) {}
@@ -78,6 +79,10 @@
     out.collapseBags=out.collapseBags===true;
     out.nativeInventory=v.inventoryModeVersion===2?v.nativeInventory!==false:true;
     out.inventoryModeVersion=2;
+    // In legacy native mode an old experimental bag offset was ignored.
+    // Keep the currently visible position on upgrade, not that stale offset.
+    if(v.bagPositionVersion!==1&&out.nativeInventory)delete out.offsets.inventory;
+    out.bagPositionVersion=1;
     delete out.dragNativeViewport; // migrate obsolete 0.2.3 diagnostic option
     const c=v.chatSize;
     out.chatSize=c&&Number.isFinite(c.width)&&Number.isFinite(c.height)?{width:Math.max(180,c.width),height:Math.max(110,c.height)}:null;
@@ -354,6 +359,23 @@ html.to-active:not(.to-item-hold) .game-window-positioner :is(.main-column,.posi
   .inventory-grid,.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.stats-wrapper,
   .widget-button,.button,.btn,.item,.slot,.item-slot,[tip-id],[data-tip-type],[role="button"],button,input,textarea,select,a
 ):not(:where(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item,.ui-draggable-dragging *,.dragged-item *,.drag-helper *,.item-dragging *,.dragging-item *,.dragging.item *)) {pointer-events:auto!important;}
+/* 0.2.5: the chat's real history and composer rectangles receive mouse
+   input even when their full-size parent layer is deliberately click-through.
+   Leave the gaps outside these two panels open to the map. Only interactive
+   controls and real viewports are restored; decorative overlays stay native. */
+html.to-active:not(.to-hide-chat) .game-window-positioner :is(.new-chat-window,.chat-input-wrapper,.chat-layer .magic-input-wrapper),
+html.to-active:not(.to-hide-chat) .game-window-positioner :is(.new-chat-window,.chat-input-wrapper,.chat-layer .magic-input-wrapper) :is(
+  .chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper,.scroll-wrapper,.scroll-pane,
+  .scrollbar-wrapper,.new-chat-message,.control-wrapper,.magic-input-wrapper,.chat-channel-card,
+  .menu-card,.input-channel-item,.chat-config-wrapper,.widget-button,.button,.menu-item,
+  input,textarea,button,select,a,[contenteditable="true"],[role="textbox"],[role="button"],[tip-id]
+) {pointer-events:auto!important;}
+/* Positioned composers can share the history's containing block. Keep their
+   real text field above any overlapping message viewport without elevating
+   the whole chat layer or overriding the native tooltip/window layers. */
+html.to-active:not(.to-hide-chat) .game-window-positioner .new-chat-window .chat-input-wrapper {
+  z-index:4!important;
+}
 /* A resizable chat retains its bottom edge and native controls. */
 html.to-active .game-window-positioner [data-to-chat-size] {
   box-sizing:border-box!important;width:var(--to-chat-w)!important;max-width:none!important;min-width:0!important;
@@ -978,6 +1000,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   }
   function beginNativeItemPointer(e){
     if(!active||e.button!==0||!game?.contains(e.target))return;
+    if(chatContainsPoint(e.clientX,e.clientY))ensureChatMapClickGuard();
     if(e.target.closest?.('.item,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
       // Revalidate the map manager before a drag if it changed after a gateway.
       ensureNativeMapDropHook();
@@ -1125,8 +1148,9 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   function failInventoryLayout(){
     inventoryLayoutFallback=true;restoreRealLayout();rootState();
   }
-  function moveGroup(nodes, offset, real=false) {
-    if(real&&(cfg.nativeInventory||inventoryLayoutFallback))return;
+  function moduleMoveLocked(id){return inventoryLayoutFallback||(id==='equipment'&&cfg.nativeInventory);}
+  function moveGroup(nodes, offset, real=false, moduleId=null) {
+    if(real&&moduleMoveLocked(moduleId))return;
     for(const n of nodes){
       if(real&&!rendered(n))continue;
       const scale=scaleOf(n);
@@ -1523,12 +1547,8 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     const rows=partsOf(nodes,'.bags-navigation').filter(n=>!n.querySelector('.inventory-grid'));
     return bounds(rows,true);
   }
-  function bagTogglePosition(bar,g,w=58,h=25){
-    let x=bar.left-w-3,y=(bar.top+bar.bottom-h)/2;
-    if(x<g.left+5){
-      if(bar.right+w+3<=g.right-5)x=bar.right+3;
-      else {x=bar.left;y=bar.top-h-3;if(y<g.top+5)y=bar.bottom+3;}
-    }
+  function bagTogglePosition(bar,g,gridLeft=bar.left,w=58,h=25){
+    const x=gridLeft,y=(bar.top+bar.bottom-h)/2;
     return {x:Math.max(g.left+5,Math.min(x,g.right-w-5)),y:Math.max(g.top+5,Math.min(y,g.bottom-h-5))};
   }
   function bagHostPosition(x,y,mount){
@@ -1541,9 +1561,13 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     if(!bagToggle)return;
     const nodes=groups.get('inventory')||[];
     const bar=bagBarBounds(nodes)||moduleBounds('inventory',nodes);
-    bagToggle.hidden=!active||editing||itemPointerDown||cfg.hideInventory||!bar;
+    // A held item is not a request to hide the fold control. It remains at
+    // the same position while native drag handlers run, including during edit.
+    bagToggle.hidden=!active||cfg.hideInventory||!bar;
     if(bagToggle.hidden)return;
-    const {x,y}=bagTogglePosition(bar,screenBox());
+    const grid=partsOf(nodes,'.inventory-grid').find(n=>n.getBoundingClientRect().width>100);
+    const left=grid?.getBoundingClientRect().left??moduleBounds('inventory',nodes)?.left??bar.left;
+    const {x,y}=bagTogglePosition(bar,screenBox(),left);
     const local=bagHostPosition(x,y,bagHost);
     bagToggle.style.left=local.x+'px';
     bagToggle.style.top=local.y+'px';
@@ -1643,12 +1667,67 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     }
   }
   function sameChatRect(a,b){return !!a&&!!b&&['left','top','width','height'].every(k=>Math.abs(a[k]-b[k])<1.5);}
+  const CHAT_SURFACE_SELECTOR='.new-chat-window,.chat-input-wrapper,.chat-layer .magic-input-wrapper';
+  const CHAT_INTERACTIVE='input,textarea,button,select,a,[contenteditable],[role="textbox"],[role="button"],[tabindex],.magic-input-wrapper,.control-wrapper,.scrollbar-wrapper,.widget-button,.button,.menu-card,.input-channel-item,.chat-config-wrapper,.new-chat-message,[tip-id],[data-tip-type]';
+  function chatContainsPoint(x,y){
+    if(!active||cfg.hideChat||!game?.isConnected||!Number.isFinite(x)||!Number.isFinite(y))return false;
+    return [...game.querySelectorAll(CHAT_SURFACE_SELECTOR)].some(node=>{
+      if(!visible(node)||getComputedStyle(node).visibility!=='visible')return false;
+      const r=node.getBoundingClientRect();
+      return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
+    });
+  }
+  function ensureChatMapClickGuard(){
+    let map;try{map=page.Engine?.map;}catch(_){return false;}
+    if(!active||!map||typeof map.onclick!=='function')return false;
+    if(chatMapClickHooks.get(map)===map.onclick)return true;
+    const nativeClick=map.onclick;
+    // Only the map walking callback is filtered. Do not stop input events at
+    // document level or interfere with the native chat's keyboard shortcuts.
+    function guardedMapClick(event){
+      if(chatContainsPoint(event?.clientX,event?.clientY))return;
+      return nativeClick.apply(this,arguments);
+    }
+    try{
+      map.onclick=guardedMapClick;
+      if(map.onclick!==guardedMapClick)return false;
+      chatMapClickHooks.set(map,guardedMapClick);return true;
+    }catch(_){return false;}
+  }
+  function bindChatHitSurfaces(nodes){
+    for(const node of nodes){
+      if(chatHitSurfaces.has(node))continue;
+      chatHitSurfaces.add(node);
+      // Blank panel space must never bubble a walking click to an ancestor.
+      // Let actual links, input, channels, chat messages and scrolling retain
+      // their existing native handlers (including delegated handlers).
+      const stopBlank=e=>{
+        if(!active||cfg.hideChat||!visible(node))return;
+        if(e.target?.closest?.(CHAT_INTERACTIVE))return;
+        e.stopPropagation();
+      };
+      for(const type of ['pointerdown','mousedown','mouseup','click','dblclick'])node.addEventListener(type,stopBlank);
+      if(node.matches(CHAT_INPUT))node.addEventListener('click',e=>{
+        if(!active||cfg.hideChat)return;
+        const field=e.target?.closest?.('.magic-input-wrapper');
+        if(!field||!node.contains(field)||e.target.closest('button,a,select,[role="button"]'))return;
+        // A click on padding of the native composer should focus its existing
+        // visible editable element; no fabricated key or click events.
+        const editable=field.matches('input:not([type="hidden"]),textarea,[contenteditable="true"]')?field:
+          [...field.querySelectorAll('input:not([type="hidden"]),textarea,[contenteditable="true"]')].find(n=>visible(n)&&!n.disabled&&!n.readOnly);
+        if(editable&&visible(editable)&&!editable.disabled&&!editable.readOnly&&!field.contains(document.activeElement)){
+          try{editable.focus({preventScroll:true});}catch(_){}
+        }
+      });
+    }
+  }
   function syncChatGeometry(nodes,force=false){
     const pane=nodes.find(n=>n.matches('.new-chat-window')&&rendered(n));
     // Native C often switches display:none. Keep the existing size and translation
     // untouched while hidden, rather than resetting to the original game layout.
     if(!pane){unclipChat(nodes);return;}
     const inputs=chatInputs(pane,nodes).filter(rendered),all=[pane,...inputs];
+    bindChatHitSurfaces(all);
     const g=screenBox(),sc=scaleOf(pane),key=JSON.stringify([cfg.chatSize,cfg.offsets.chat,g,sc]);
     const current=all.map(n=>n.getBoundingClientRect());
     if(!force&&!chatRefresh&&chatLayout?.key===key&&all.length===chatLayout.nodes.length&&all.every((n,i)=>n===chatLayout.nodes[i]&&sameChatRect(current[i],chatLayout.rects[i]))){unclipChat(nodes);return;}
@@ -1732,7 +1811,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   function syncLayout() {
     if(!game||!active)return;
     if(itemPointerDown){pendingItemLayout=true;return;}
-    ensureNativeMapDropHook();
+    ensureNativeMapDropHook();ensureChatMapClickGuard();
     restoreRealLayout();inventoryLayoutFallback=false;
     const oldNodes=[...groups.values()].flat(),oldChat=groups.get('chat')||[];
     for(const n of oldNodes)if(!oldChat.includes(n)){n.removeAttribute('data-to-moved');n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');}
@@ -1769,7 +1848,11 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
         const preset=def.id==='equipment'?defaultEquipmentOffset(b,g):defaultInventoryOffset(b,g,defaultHeaderBottom);
         if(def.id==='equipment')defaultHeaderBottom=b.bottom+preset.y;
         const saved=cfg.offsets[def.id];
-        moveGroup(candidates,saved?clampDelta(b,saved.x,saved.y):preset,true);
+        // Bags can always be moved as a native physical group. With NI
+        // compatibility enabled, keep the default native position until the
+        // user explicitly moves them; equipment compatibility is independent.
+        const initial=def.id==='inventory'&&cfg.nativeInventory?{x:0,y:0}:preset;
+        moveGroup(candidates,saved?clampDelta(b,saved.x,saved.y):initial,true,def.id);
         continue;
       }
       const b=bounds(candidates);
@@ -1791,7 +1874,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
       }
     }
     rootState();
-    if(cfg.nativeInventory||inventoryLayoutFallback)for(const n of game.querySelectorAll('.main-column[data-to-unclip],.positioner.right[data-to-unclip],.main-column [data-to-unclip],.positioner.right [data-to-unclip]'))n.removeAttribute('data-to-unclip');
+    if(inventoryLayoutFallback)for(const n of game.querySelectorAll('.main-column[data-to-unclip],.positioner.right[data-to-unclip],.main-column [data-to-unclip],.positioner.right [data-to-unclip]'))n.removeAttribute('data-to-unclip');
     markPassThrough();positionLauncher();
     showHandles();positionChatResize();positionBagToggle();
   }
@@ -1842,7 +1925,7 @@ button[hidden]{display:none}
 <button id="bag-toggle" type="button" hidden aria-expanded="true" aria-label="Zwiń torby i przedmioty">Torby ▾</button>`;
     bagToggle=bagShadow.getElementById('bag-toggle');
     const stopUi=e=>e.stopPropagation();
-    bagToggle.addEventListener('click',e=>{e.stopPropagation();setBagsCollapsed(!cfg.collapseBags);});
+    bagToggle.addEventListener('click',e=>{e.stopPropagation();if(!itemPointerDown)setBagsCollapsed(!cfg.collapseBags);});
     for(const ev of ['pointerdown','pointerup','mousedown','mouseup','dblclick','keydown','keyup','wheel','contextmenu'])bagToggle.addEventListener(ev,stopUi);
   }
 
@@ -1882,7 +1965,7 @@ input[type=checkbox]{accent-color:#858a93}
 <button id="reset">Przywróć położenie</button>
 <label class="sep">Ukryj ekwipunek <input id="inv" type="checkbox"></label>
 <label>Zwiń torby i przedmioty <input id="fold-bags" type="checkbox"></label>
-<label title="Natywne położenie NI. Odznacz, aby eksperymentalnie przesuwać ekwipunek. Klikalność mapy pozostaje niezależna.">Zgodność ekwipunku z NI <input id="native-inventory" type="checkbox"></label>
+<label title="Blokuje położenie wyposażenia postaci; torby można przesuwać niezależnie. Odznacz, aby przesuwać także wyposażenie.">Natywne położenie wyposażenia <input id="native-inventory" type="checkbox"></label>
 <label>Ukryj czat <input id="chat" type="checkbox"></label>
 <div class="status sep" id="mapstatus"></div>
 <small>Złap prawy górny narożnik czatu, aby zmienić jego rozmiar.</small>
@@ -1928,14 +2011,14 @@ input[type=checkbox]{accent-color:#858a93}
     for(const id of ['opacity','edit','reset','inv','fold-bags','native-inventory','chat','reset-chat'])el(id).disabled=!active;
     el('edit').textContent=editing?'Zakończ przesuwanie':'Przesuwaj panele';
     el('mapstatus').textContent=mapStatus;positionBagToggle();
-    el('status').textContent=document.documentElement.classList.contains('tg-v2')?'Wyłącz Galaxy, aby uruchomić Obsidian.':!active?'Motyw wyłączony.':editing?'Przeciągnij uchwyty nad panelami.':inventoryLayoutFallback?'Natywne położenie ekwipunku (wykryto niezgodność geometrii).':cfg.nativeInventory?'Natywne położenie ekwipunku. Mapa klikalna w wolnych miejscach.':'Eksperymentalne przesuwanie ekwipunku. Układ zapisywany lokalnie.';
+    el('status').textContent=document.documentElement.classList.contains('tg-v2')?'Wyłącz Galaxy, aby uruchomić Obsidian.':!active?'Motyw wyłączony.':editing?'Przeciągnij uchwyty nad panelami.':inventoryLayoutFallback?'Natywne położenie ekwipunku (wykryto niezgodność geometrii).':cfg.nativeInventory?'Wyposażenie w natywnym położeniu. Torby można przesuwać.':'Przesuwanie wyposażenia i toreb. Układ zapisywany lokalnie.';
   }
   function showHandles() {
     if(!handleLayer||drag||chatResize)return;
     handleLayer.replaceChildren();
     if(!editing||!active)return;
     for(const def of GROUPS){
-      if(['equipment','inventory'].includes(def.id)&&(cfg.nativeInventory||inventoryLayoutFallback))continue;
+      if(['equipment','inventory'].includes(def.id)&&moduleMoveLocked(def.id))continue;
       const nodes=groups.get(def.id),b=nodes&&(['equipment','inventory'].includes(def.id)?(!cfg.hideInventory&&!(def.id==='inventory'&&cfg.collapseBags)?moduleBounds(def.id,nodes):null):bounds(nodes));
       if(!b)continue;
       const btn=document.createElement('button');btn.className='handle';btn.textContent=def.label;btn.title='Przeciągnij, aby przesunąć panel';
@@ -1950,7 +2033,7 @@ input[type=checkbox]{accent-color:#858a93}
   function beginDrag(e,def,btn) {
     if(!active||!editing||e.button!==0||drag||chatResize||itemPointerDown)return;
     const real=['equipment','inventory'].includes(def.id);
-    if(real&&(cfg.nativeInventory||inventoryLayoutFallback))return;
+    if(real&&moduleMoveLocked(def.id))return;
     const nodes=groups.get(def.id),b=nodes&&(['equipment','inventory'].includes(def.id)?moduleBounds(def.id,nodes):bounds(nodes));
     if(!b)return;
     e.preventDefault();e.stopPropagation();
@@ -1986,6 +2069,7 @@ input[type=checkbox]{accent-color:#858a93}
       for(let p=n.parentElement;p&&p!==game;p=p.parentElement)if(p.matches('.positioner,.positioner > .content,.main-column,.main-column > .content,.interface-layer,.chat-layer,.inventory_wrapper,.inventory-wrapper,.character_wrapper'))p.setAttribute('data-to-unclip','');
     }
     d.btn.style.transform=`translate(calc(-50% + ${d.dx}px),${d.dy}px)`;
+    if(d.id==='inventory')positionBagToggle();
   }
   function dragEnd(e) {
     if(!drag||e.pointerId!==drag.pointerId)return;
@@ -2051,7 +2135,7 @@ input[type=checkbox]{accent-color:#858a93}
     const fail=msg=>retryFullMap(msg);
     let engine;try{engine=page.Engine;}catch(_){return fail('Brak dostępu do silnika NI.');}
     if(!canvas||!layer||!parent||!engine||typeof engine.getCanvasViewSize!=='function')return fail('Brak zgodnego mechanizmu NI – pozostawiono natywną mapę.');
-    ensureNativeMapDropHook();
+    ensureNativeMapDropHook();ensureChatMapClickGuard();
     const pos=getComputedStyle(layer).position;
     const r=canvas.getBoundingClientRect(),l=layer.getBoundingClientRect(),p=parent.getBoundingClientRect(),g=screenBox();
     if(!['absolute','fixed'].includes(pos)||pos==='fixed'||r.width<100||r.height<100||

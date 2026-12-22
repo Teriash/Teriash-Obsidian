@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.4 (alpha)
+# Teriash Obsidian — v0.2.5 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -278,7 +278,7 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
 })();
 ```
 
-## v0.2.4 — natywne upuszczanie przedmiotów, bez zmiany rozmiaru mapy
+## v0.2.4 — natywne upuszczanie przedmiotów, bez zmiany rozmiaru mapy (historia)
 
 Na podstawie diagnostyki w prawdziwej grze zidentyfikowano rejestrację
 obszaru wyrzucania w `Engine.map.groundItems.initDrop`. Oryginalny
@@ -317,3 +317,32 @@ Po aktualizacji odśwież stronę, aby usunąć tymczasowy kod z konsoli
 i stare procedury. Przetestuj przeniesienie taniego przedmiotu w torbie,
 do wyposażenia i między torbami, a także kliknięcia po obu stronach mapy.
 Przy próbie upuszczenia na rzeczywistej mapie sprawdź komunikat i go anuluj.
+
+
+## v0.2.5 — stały widget toreb, przesuwanie modułu i obsługa czatu
+
+- Przycisk **Torby** jest wyrównany do lewej krawędzi siatki przedmiotów;
+  wysokość względem ikon nawigacji nie zmienia się. Nie znika podczas
+  klikania lub przytrzymywania przedmiotu. Po przesunięciu modułu podąża
+  za siatką, także w edytorze. Pozostaje dostępny po zwinięciu toreb.
+- W edytorze układu uchwyt **Torby / przedmioty** jest niezależny od opcji
+  „Natywne położenie wyposażenia”. Przesuwa fizycznie natywne elementy
+  nawigacji toreb i siatki, wraz z ich hitboxami i istniejącymi tłami.
+  Przesunięcie jest zapisywane lokalnie. Oryginalny domyślny układ toreb
+  pozostaje w miejscu do chwili ręcznego przesunięcia.
+- Widoczne okno wiadomości oraz pole wpisywania czatu przechwytują mysz
+  wewnątrz swoich rzeczywistych prostokątów. Własne kontrolki, linki,
+  przewijanie i pole tekstowe zachowują natywne zdarzenia. Kliknięcie
+  w obszar czatu jest dodatkowo wykluczone z funkcji chodzenia po mapie.
+  Kliknięcie w istniejące pole wpisywania przywraca mu fokus, jeśli
+  natywne pole jest widoczne i aktywne. Mapa poza czatem pozostaje klikalna.
+- Mechanizm v0.2.4 wykluczający upuszczenie na mapę nie został zmieniony.
+  W razie niestandardowej geometrii, której nie można bezpiecznie
+  przesunąć, istniejące zabezpieczenie zachowuje natywny układ modułów.
+
+Testy lokalne: sprawdzono składnię, pozycję i widoczność przycisku w stanach
+przytrzymania/edycji/zwinięcia, niezależność przesuwania toreb i zapis przesunięcia
+w kodzie, filtrowanie kliknięć mapy nad czatem oraz regresję handlera upuszczania.
+Nie udało się uruchomić lokalnego Chromium (brak pliku wykonywalnego), dlatego
+działanie w zalogowanej grze — zwłaszcza trafianie w pole wpisywania i geometria
+fizycznego przesuwania — wymaga potwierdzenia po instalacji.
