@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.8 (alpha)
+# Teriash Obsidian — v0.1.9 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -176,3 +176,20 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
 - Testy składni oraz symulacje geometrii, przezroczystości, ochrony ikon
   i warstw dekoracyjnych przeszły poprawnie. Wygląd w działającym NI
   wymaga potwierdzenia po instalacji.
+
+
+## Zmiany w v0.1.9
+- Całkowicie usunięto tła i ramki za ikonami toreb oraz dodatkowe
+  dekoracyjne podkłady paska. Aktywną torbę może wskazywać tylko
+  cienka kreska na dole. Grafiki, rozstaw, liczniki i kliknięcia
+  pozostają natywne.
+- Ujednolicono malowanie tła ekwipunku. Przy domyślnej wartości
+  suwaka jedna warstwa grafitowego tła ma około 56% krycia.
+  Usunięto poprzednie, konfliktujące reguły z nieprzezroczystym
+  kolorem oraz nakładające się natywne podkłady i ich pseudoelementy.
+  Zachowano podział siatki, położenie przedmiotów i kolory rzadkości.
+- Wykrywanie dodatkowych warstw ogranicza się do kontenera toreb
+  i siatki podczas aktualizacji układu, bez ciągłego skanowania gry.
+  Nie zmieniono warstw tooltipów ani ustawień użytkownika.
+- Sprawdzono składnię i symulacje typowych oraz dodatkowych warstw
+  tła. Wygląd na mapie wymaga potwierdzenia w uruchomionym NI.

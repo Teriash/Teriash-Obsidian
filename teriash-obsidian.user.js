@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.1.8
+// @version      0.1.9
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.1.8';
+  const VERSION = '0.1.9';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -83,7 +83,7 @@ html.to-active {
   --to-alpha:.86;
   --to-surface:linear-gradient(155deg,rgba(36,38,43,var(--to-alpha)),rgba(12,14,17,var(--to-alpha)) 78%);
   --to-flat:rgba(13,15,18,var(--to-alpha));
-  --to-inventory-surface:rgba(16,18,22,calc(var(--to-alpha,.86)*.86));
+  --to-inventory-surface:rgba(16,18,22,calc(var(--to-alpha,.86)*.65));
   --to-ink:#e0e1e3; --to-muted:#a5a9af; --to-edge:#45484d; --to-light:#73777c;
   --to-line:inset 0 0 0 1px #505359aa;
   --to-shadow:0 3px 9px #0007;
@@ -141,17 +141,11 @@ html.to-active .game-window-positioner .mini-map .mini-local-map .hide-more .bor
 }
 html.to-active .game-window-positioner .interface-layer .mini-map {background:var(--to-flat)!important;}
 
-/* Native bag grid texture and pitch retained. Item rarity and bag artwork unchanged. */
+/* Inventory is painted by the dedicated inventory rules below. The
+   surrounding module itself must not add another opaque backing. */
 html.to-active .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper) {
-  background:var(--to-surface)!important;border-image:none!important;border-color:transparent!important;
-  border-radius:6px;box-shadow:var(--to-line),var(--to-shadow)!important;
-}
-html.to-active .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper) .inventory-grid-bg,
-html.to-active .game-window-positioner .inventory-grid.interface-element-item-slot-grid-stretch {
-  background-color:#111316!important;
-}
-html.to-active .game-window-positioner :is(.inventory-grid,.inventory_wrapper,.inventory-wrapper) :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bags-navigation,.bag-slot-wrapper) *) {
-  background:#14161a!important;box-shadow:inset 0 0 0 1px #50525980!important;
+  background:transparent!important;border-image:none!important;border-color:transparent!important;
+  box-shadow:none!important;
 }
 html.to-active .game-window-positioner :is(.equipment-wrapper-outline .equipment-outline-1,.equipment-wrapper-outline .equipment-outline-2,.equipment-wrapper-outline .equipment-outline-3,.equipment-wrapper-outline .equipment-outline-4) {
   background:#17191d!important; border-color:var(--to-edge)!important;
@@ -322,9 +316,6 @@ html.to-active .game-window-positioner .main-column .stats-wrapper .header-title
 }
 html.to-active .game-window-positioner .main-column .stats-wrapper .header-title-wrapper {
   border-color:transparent!important;border-image:none!important;box-shadow:none!important;background:transparent!important;
-}
-html.to-active .game-window-positioner .main-column .inventory-grid-bg:not(:is(.bags-navigation,.bag-slot-wrapper,.eq-slot,.item) *) {
-  background-color:#111316!important;
 }
 /* Hit testing: the original map receives clicks in empty HUD areas. Keep
    actual controls and complete usable windows interactive; no synthetic clicks. */
@@ -619,43 +610,37 @@ html.to-active .game-window-positioner [data-to-bag-grid] {
   background-color:var(--to-inventory-surface)!important;border-color:#303238!important;border-image:none!important;
   border-radius:5px!important;box-shadow:0 0 0 2px #141619cc,0 0 0 3px #575a6180,0 3px 10px #0005!important;
 }
-html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) :is(.inventory-grid-bg,.inventory-grid.interface-element-item-slot-grid-stretch,.inventory-grid .interface-element-one-item-slot-background-to-repeat):not(:is(.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.item) *) {
-  background-color:var(--to-inventory-surface)!important;border-image:none!important;
-}
-html.to-active .game-window-positioner .inventory-grid :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation,.equipment-wrapper-outline) *) {
-  background:#101216e8!important;border-color:#3a3d4288!important;border-image:none!important;box-shadow:inset 0 0 0 1px #494c524d!important;
-}
-/* 0.1.8: the five native bag hitboxes supply their own backgrounds.
-   The row is just a positioning container, never a second slot sprite. */
-html.to-active body .game-window-positioner :is(.bags-navigation,.bags-navigation-bg) {
+/* 0.1.9: no decorative slot surfaces behind the actual bag icons.
+   Keep the native row, individual hitboxes, original artwork and counters. */
+html.to-active body .game-window-positioner :is(.bags-navigation,.bags-navigation-bg),
+html.to-active body .game-window-positioner :is(.bags-navigation,.bags-navigation-bg)::before,
+html.to-active body .game-window-positioner :is(.bags-navigation,.bags-navigation-bg)::after {
   background:transparent!important;border-color:transparent!important;border-image:none!important;
-  box-shadow:none!important;
-}
-html.to-active body .game-window-positioner .bags-navigation-bg::before,
-html.to-active body .game-window-positioner .bags-navigation-bg::after {
-  background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
+  box-shadow:none!important;outline:none!important;
 }
 html.to-active .game-window-positioner .main-column .bags-navigation:not([data-to-bag-row]) {pointer-events:none!important;}
-html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper {
-  background-color:rgba(25,27,32,.78)!important;
-  border-color:transparent!important;border-image:none!important;border-radius:4px!important;
-  box-shadow:inset 0 0 0 1px #777b8466,inset 0 0 5px #090a0d40!important;
+html.to-active body .game-window-positioner .bag-slot-wrapper:not(.item) {
+  background-color:transparent!important;border-color:transparent!important;border-image:none!important;
+  box-shadow:none!important;outline:none!important;
 }
 /* Only a bag wrapper with a separate native icon or a known GUI backing
    can safely lose its old background image. An unusual client drawing
    an actual bag directly on that node keeps its image. */
-html.to-active body .game-window-positioner .bag-slot-wrapper[data-to-bag-slot-skin][data-to-bag-slot-skin] {
-  background-image:none!important;background-repeat:no-repeat!important;
+html.to-active body .game-window-positioner .bag-slot-wrapper[data-to-bag-slot-skin][data-to-bag-slot-skin],
+html.to-active body .game-window-positioner .bag-slot-wrapper[data-to-bag-slot-skin][data-to-bag-slot-skin]::before,
+html.to-active body .game-window-positioner .bag-slot-wrapper[data-to-bag-slot-skin][data-to-bag-slot-skin]::after {
+  background-color:transparent!important;background-image:none!important;background-repeat:no-repeat!important;
+  border-color:transparent!important;border-image:none!important;box-shadow:none!important;
 }
-html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper:hover {
-  box-shadow:inset 0 0 0 1px #c2c6cd!important;
+/* Several NI builds have one more background child behind a bag icon.
+   Clear only clearly decorative children, never the item sprite. */
+html.to-active body .game-window-positioner .bag-slot-wrapper :is(.bag-slot-bg,.bag-slot-background,.bag-background,.slot-background,.background,.bg,.interface-element-one-item-slot,.interface-element-one-item-slot-2):not(.item):not(:is(.item *)):not(:has(.item,img,canvas,svg)):not([style*="background-image: url"]):not([style*="background-image:url"]) {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
 }
-/* Read selection from the native UI: never infer a selected bag from a
-   generic click or replace the original selected-state sprite. */
-html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper:is(.selected,.active,.current,.chosen,.is-selected,.is-active,.selected-bag,.active-bag,.bag-selected,.bag-slot-selected,[data-selected="true"],[aria-selected="true"],[aria-current="true"],[data-active="true"]),
-html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper:has(> :is(.selected,.active,.selected-bag,.active-bag,.is-selected,[aria-selected="true"])),
-html.to-active .game-window-positioner .bags-navigation :is(.selected-bag,.active-bag) {
-  background-color:#484c54!important;box-shadow:inset 0 0 0 1px #dce0e6,inset 0 -3px #b1b8c2!important;
+/* Preserve a minimal indicator for the active bag, without a filled tile. */
+html.to-active body .game-window-positioner .bag-slot-wrapper:not(.item):is(.selected,.active,.current,.chosen,.is-selected,.is-active,.selected-bag,.active-bag,.bag-selected,.bag-slot-selected,[data-selected="true"],[aria-selected="true"],[aria-current="true"],[data-active="true"]),
+html.to-active body .game-window-positioner .bag-slot-wrapper:not(.item):has(> :is(.selected,.active,.selected-bag,.active-bag,.is-selected,[aria-selected="true"])) {
+  background-color:transparent!important;box-shadow:inset 0 -2px #c5c8cf!important;
 }
 /* The existing whole-equipment switch still hides both groups; this new
    flag exclusively folds the bag navigation and item grid. */
@@ -664,14 +649,10 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
   visibility:hidden!important;pointer-events:none!important;
 }
 
-/* 0.1.6: one original native grid texture, not a second artificial 33px
-   lattice. Blend only the background layer, never the item sprite or its
-   outline. Native background-size/position/repeat are left untouched. */
-html.to-active .game-window-positioner :is(.inventory-grid-bg,.inventory-grid .interface-element-one-item-slot-background-to-repeat):not(:has(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bags-navigation,.bag-slot-wrapper) *) {
-  filter:grayscale(.95) brightness(.70)!important;
-}
+/* Unknown grid geometry: keep its original texture rather than
+   assuming a cell count. The normal 7x6 grid uses one translucent surface. */
 html.to-active .game-window-positioner [data-to-native-grid-texture] {
-  background-color:#777a80!important;background-blend-mode:multiply!important;
+  background-color:var(--to-inventory-surface)!important;
 }
 /* Native weapon-set and willingness-to-fight controls remain interactive
    and sit over their original empty corner slots, inside the equipment card. */
@@ -690,19 +671,29 @@ html.to-active body .game-window-positioner [data-to-bag-grid][data-to-grid-skin
   background-origin:border-box!important;background-clip:border-box!important;
   background-blend-mode:normal!important;filter:none!important;
 }
-/* Duplicate background-only layers are transparent, so the exact grid is
-   visible through empty cells. Do not hide the nodes themselves. */
-html.to-active body .game-window-positioner [data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear] {
+/* Only one background is allowed to be painted in a resolved inventory.
+   The native grid-bg, stretched/repeated sprite and anonymous structural
+   backings can otherwise each contribute opaque or stacked translucent paint.
+   Neither the item layer nor its icons, rarity colours, or opacity are changed. */
+html.to-active body .game-window-positioner [data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear],
+html.to-active body .game-window-positioner [data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear]::before,
+html.to-active body .game-window-positioner [data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear][data-to-grid-clear]::after {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;
+  box-shadow:none!important;filter:none!important;outline:none!important;
+}
+html.to-active body .game-window-positioner [data-to-grid-skin]::before,
+html.to-active body .game-window-positioner [data-to-grid-skin]::after {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;
+  box-shadow:none!important;outline:none!important;
+}
+html.to-active body .game-window-positioner [data-to-panel="inventory"]:is([data-to-grid-skin],:has([data-to-grid-skin])) :is(.inventory-grid-bg,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat):not([data-to-bag-grid]):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation) *):not(:is(.item,.eq-slot,.bag-slot-wrapper)) {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;filter:none!important;
+}
+html.to-active body .game-window-positioner [data-to-grid-skin] :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile,.interface-element-one-item-slot-background-to-repeat,.slot,.item-slot):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:has(.item,.eq-slot,.bag-slot-wrapper,img,canvas,svg)):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation) *):not([tip-id],[data-item-id],[data-item]):not([style*="background-image: url"]):not([style*="background-image:url"]) {
   background:transparent!important;border-color:transparent!important;border-image:none!important;
   box-shadow:none!important;filter:none!important;
 }
-html.to-active body .game-window-positioner [data-to-grid-skin][data-to-grid-skin] :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile,.interface-element-one-item-slot-background-to-repeat):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:has(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation) *) {
-  background:transparent!important;border-color:transparent!important;border-image:none!important;
-  box-shadow:none!important;filter:none!important;
-}
-/* The transparent inventory surface is painted only once, including
-   builds with an inventory wrapper or native grid-bg behind the item grid. */
-html.to-active body .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper):has(.inventory-grid) {
+html.to-active body .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper):not([data-to-bag-grid]) {
   background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
 }
 /* Native tooltips already stack above the interface-layer. In clients
@@ -1144,7 +1135,69 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     const area=g.width*g.height;
     return area>0&&overlap/area>.75&&r.width<=g.width+12&&r.height<=g.height+12;
   }
-  function applyBagGridSkin(grid,backgrounds){
+  const INVENTORY_PAINT='.inventory-grid-bg,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat,.bags-navigation-bg,.slots-bg,.slots-background,.grid-bg,.grid-background,.bag-background,.background,.bg,.border';
+  const INVENTORY_PAINT_BLOCK='.item,.eq-slot,.bag-slot-wrapper,.equipment-wrapper-outline,.character_wrapper,.stats-wrapper,.new-chat-window,.chat-input-wrapper,.mini-map,.widget-button,.button,button,a,input,textarea,img,svg,canvas,'+NOT_HUD;
+  function paintCandidate(n){
+    return n&&n.nodeType===1&&!n.matches(INVENTORY_PAINT_BLOCK)&&!n.closest('.item,.eq-slot,.bag-slot-wrapper,'+NOT_HUD);
+  }
+  function collectInventoryBackings(grid,nodes,backgrounds,gr){
+    const layers=new Set(backgrounds), ancestors=new Set();
+    // Find actual structural wrappers and their direct background siblings.
+    // Stop at the shared UI column; never alter a separate window or map.
+    for(let p=grid.parentElement,depth=0;p&&p!==game&&depth<6;p=p.parentElement,depth++){
+      if(p.matches('.main-column,.positioner,.interface-layer,.layer')||p.matches(INVENTORY_PAINT_BLOCK)||p.querySelector('.interface-element-equipment,.interface-element-equipment-with-additional-bag,.stats-wrapper,.new-chat-window,.mini-map,'+NOT_HUD))break;
+      ancestors.add(p);layers.add(p);
+      for(const child of p.children)layers.add(child);
+    }
+    for(const root of [grid,...nodes]){
+      layers.add(root);
+      for(const n of root.children)layers.add(n);
+      for(const n of root.querySelectorAll(INVENTORY_PAINT))layers.add(n);
+    }
+    for(const n of layers){
+      if(n===grid||!paintCandidate(n)||!rendered(n))continue;
+      if(n.matches('.bags-navigation,.bags-navigation-bg')||n.closest('.bags-navigation'))continue;
+      // The grid container and its own paint-bearing ancestors can contain
+      // items, but clearing their BACKGROUND cannot alter child item sprites.
+      const r=n.getBoundingClientRect();
+      const overlap=Math.max(0,Math.min(r.right,gr.right)-Math.max(r.left,gr.left))*Math.max(0,Math.min(r.bottom,gr.bottom)-Math.max(r.top,gr.top));
+      const knownGridBacking=n.matches('.inventory-grid-bg,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat');
+      if(ancestors.has(n)||sameGridBacking(r,gr)||
+         (knownGridBacking&&(n.contains(grid)||overlap>gr.width*gr.height*.5))){
+        markModule(n,'data-to-grid-clear');
+      }
+    }
+  }
+  function clearBagRowBackings(rows,slots,nodes){
+    const b=bounds(slots,true)||bounds(rows,true);if(!b)return;
+    const g={...b,width:b.right-b.left,height:b.bottom-b.top};
+    if(g.width<35||g.height<15)return;
+    const nearby=new Set([...rows,...partsOf(nodes,'.bags-navigation-bg')]);
+    for(const row of rows){
+      for(const n of row.children)nearby.add(n);
+      if(row.parentElement&&!row.parentElement.matches('.main-column,.positioner,.interface-layer')){
+        for(const n of row.parentElement.children)nearby.add(n);
+      }
+    }
+    for(const slot of slots){
+      // Some layouts use another frame wrapping the individual bag wrapper.
+      const parent=slot.parentElement;
+      if(parent&&!parent.matches('.main-column,.positioner,.interface-layer')){
+        nearby.add(parent);
+        for(const n of parent.children)nearby.add(n);
+      }
+    }
+    for(const n of nearby){
+      if(!paintCandidate(n)||!rendered(n)||n.matches('.inventory-grid,.inventory-grid-bg')||n.querySelector('.inventory-grid,.inventory-grid-bg'))continue;
+      const r=n.getBoundingClientRect();
+      // A shared narrow background/row or a tight per-bag wrapper. Never
+      // select an item or the bag icon itself, and do not move any nodes.
+      const tight=r.height<=g.height+12&&r.width<=g.width+18&&
+        r.left>=g.left-15&&r.right<=g.right+15&&r.top>=g.top-8&&r.bottom<=g.bottom+8;
+      if(n.matches('.bags-navigation-bg,.bags-navigation')||tight)markModule(n,'data-to-grid-clear');
+    }
+  }
+  function applyBagGridSkin(grid,backgrounds,nodes=[grid]){
     markModule(grid,'data-to-bag-grid');
     const gr=grid.getBoundingClientRect(),spec=bagGridSpec(gr);
     if(!spec){
@@ -1156,18 +1209,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     grid.style.setProperty('--to-grid-cols',String(spec.cols));
     grid.style.setProperty('--to-grid-rows',String(spec.rows));
     calibrateBagGrid(grid,gr,spec);
-    // Some NI builds insert an independent grid-backing inside or next to
-    // the items. Only clear large, purely decorative copies aligned with
-    // the same area; keep game hit areas, item tiles and bag tabs intact.
-    const extra=[...grid.querySelectorAll('.interface-element-one-item-slot-background-to-repeat,.inventory-grid-bg')];
-    for(const n of new Set([...backgrounds,...extra])){
-      if(n===grid||!rendered(n)||n.matches('.item,.eq-slot,.bag-slot-wrapper'))continue;
-      // A known grid background can itself contain the item layer. Clear only
-      // its own paint, not the children or the node's geometry.
-      const backing=n.matches('.inventory-grid-bg');
-      if(!backing&&(n.contains(grid)||n.querySelector('.item,.eq-slot,.bag-slot-wrapper')))continue;
-      if(sameGridBacking(n.getBoundingClientRect(),gr)||(backing&&n.contains(grid)))markModule(n,'data-to-grid-clear');
-    }
+    collectInventoryBackings(grid,nodes,backgrounds,gr);
   }
   function alignInventory(nodes){
     const grids=partsOf(nodes,'.inventory-grid');
@@ -1177,10 +1219,11 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     if(!grid)return;
     const gr=grid.getBoundingClientRect();
     // Draw the 42 empty-cell boundaries from the actual native grid rectangle.
-    applyBagGridSkin(grid,backgrounds);
+    applyBagGridSkin(grid,backgrounds,nodes);
     const rows=partsOf(nodes,'.bags-navigation').filter(n=>!n.contains(grid));
     const slots=partsOf(nodes,'.bag-slot-wrapper').filter(n=>!grid.contains(n));
     for(const slot of slots)skinBagSlot(slot);
+    clearBagRowBackings(rows,slots,nodes);
     const row=rows[0];
     const slotBounds=bounds(slots,true);
     const rb=row?.getBoundingClientRect();
