@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.3 (alpha)
+# Teriash Obsidian — v0.2.4 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -278,83 +278,42 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
 })();
 ```
 
-## v0.2.2 — prawe kliknięcia i rzeczywisty obszar upuszczania
+## v0.2.4 — natywne upuszczanie przedmiotów, bez zmiany rozmiaru mapy
 
-- W zwykłej rozgrywce puste miejsca prawej kolumny znów przepuszczają
-  kliknięcia na mapę, niezależnie od ustawienia zgodności położenia.
-  Przycisk Torby, siatka, wyposażenie, statystyki i widgety zachowują
-  własne obszary interakcji. Wyłączone/zwinięte panele pozostają ukryte.
-- W trakcie przeciągania sprawdzana jest rzeczywista lista elementów pod
-  kursorem. Jeżeli jest tam widoczny natywny slot wyposażenia, siatka
-  torby albo ikona torby, powiększona warstwa mapy nie uczestniczy w
-  trafianiu myszą. Obraz mapy nie zmienia rozmiaru. Poza tymi celami oraz
-  po zakończeniu przeciągania mapa ma natywną obsługę. Nie generujemy
-  żadnego syntetycznego zdarzenia ani nie zmieniamy logiki wyrzucania.
-- W trakcie trzymania przedmiotu odroczono też próby ponownego
-  powiększenia mapy. Wygląd toreb, siatki i pozostałych paneli bez zmian.
-- Przycisk **Test natywnej mapy** pod statusem mapy jest jednorazową
-  diagnostyką sesji, nie ustawieniem rozmiaru. Tymczasowo przywraca
-  oryginalną geometrię mapy, pozostawiając motyw włączony. Ponowne
-  naciśnięcie lub odświeżenie gry przywraca tryb pełnej mapy.
-- Test lokalny: składnia, rozdzielenie zgodności od klikalności,
-  rozpoznawanie slotu/torby/mapy/okna modalnego, zwinięte torby,
-  zakończenie ochrony i odroczony resize. Bez weryfikacji na żywym NI.
-  Mechanizm zabezpiecza DOM hit-testing, ale jeżeli Engine klasyfikuje
-  upuszczenie na podstawie swoich współrzędnych mapy, konieczna jest
-  dalsza diagnostyka (test poniżej).
+Na podstawie diagnostyki w prawdziwej grze zidentyfikowano rejestrację
+obszaru wyrzucania w `Engine.map.groundItems.initDrop`. Oryginalny
+mechanizm NI rejestruje `Engine.map.$worldPane` jako obszar upuszczania.
+Po rozszerzeniu mapy pokrywa się on z ekwipunkiem.
 
-### Szybki test błędu
+- Poprawka korzysta z istniejącego rejestratora `pointerDroppable`.
+  Pomija wyłącznie funkcję upuszczania na mapę, jeśli współrzędne
+  zwolnienia wskazują widoczną natywną siatkę, wyposażenie lub torby.
+  Natywne procedury przenoszenia przedmiotów pozostają bez zmian.
+- Przedmiot wypuszczony poza tymi obszarami jest obsługiwany przez
+  oryginalny mechanizm gry, łącznie z komunikatem potwierdzenia.
+  Skrypt sam nie wysyła żądań przeniesienia, nie akceptuje komunikatów
+  i nie generuje zdarzeń upuszczenia.
+- Gdy motyw jest wyłączony, warunek nie ingeruje w obsługę gry.
+  Rejestracja jest kontrolowana po zmianie obiektu mapy; nieznany
+  inicjalizator jest pozostawiany bez zmian.
+- Usunięto poprzednie testowe mechanizmy chwilowego zmniejszania mapy
+  oraz wymuszania natywnych granic kontenera podczas upuszczania.
+  Nie ma już opcji „Test natywnej mapy” i „Zapasowe przenoszenie”.
+  Nie są też zmieniane granice kanwy ani jej pointer-events podczas
+  przeciągania. Zostaje wyłącznie chwilowe wstrzymanie przestawiania
+  paneli UI do zakończenia gestu i zachowany pełny rozmiar mapy.
+- Dotychczasowy wygląd, przezroczystość, zapisane pozycje i rozmiar
+  czatu pozostają bez zmian.
 
-1. Na pełnej mapie kliknij puste pole po prawej stronie, a następnie
-   przełóż tani przedmiot w obrębie jednej torby i spróbuj przełożyć go
-   do innej torby/ekwipunku. Nie zatwierdzaj komunikatu wyrzucania.
-2. Jeśli pojawia się nadal, kliknij O → Test natywnej mapy i powtórz
-   tę samą próbę. Zgłoś, czy bez pełnej mapy błąd nadal występuje.
-   Nie trzeba pozostawiać tego trybu na stałe.
-3. Jeżeli problem występuje w obu przypadkach, porównaj z całkowicie
-   wyłączonym Obsidian i odświeżoną grą. Wynik pozwoli ustalić,
-   czy przyczyna leży w rozszerzonej mapie, czy w innym elemencie.
+**Weryfikacja:** użytkownik potwierdził na serwerze poprawne przeniesienie
+przedmiotu i brak komunikatu o wyrzuceniu po zastosowaniu warunku w konsoli.
+W pełnym pakiecie usunięto dodatkowo wcześniejsze mechanizmy tymczasowej
+geometrii, które mogły powodować czarne prostokąty. Testy lokalne objęły
+składnię JS, wszystkie trzy obszary UI, zachowanie oryginalnego wywołania
+na wolnej mapie, schowane panele, wyłączenie motywu oraz wymianę obiektu
+mapy. Usunięcie czarnych prostokątów w grze wymaga jeszcze potwierdzenia.
 
-## v0.2.3 — rzeczywiste granice upuszczania na pełnej mapie
-
-Test użytkownika w wersji 0.2.2 potwierdził: po tymczasowym powrocie
-do natywnego rozmiaru mapy przekładanie przedmiotów działa normalnie.
-Samo wyłączenie trafiania w kanwę nie wystarczyło.
-
-- Gdy użytkownik rzeczywiście przeciągnie przedmiot i upuści nad
-  widoczną siatką, ikoną torby albo slotem wyposażenia, skrypt
-  tymczasowo przywraca oryginalny prostokąt kontenera game-layer.
-  Kanwa nadal jest jego dzieckiem, lecz pozostaje w dokładnie tym
-  samym miejscu i powiększonym rozmiarze dzięki niezależnym właściwościom
-  CSS. Jej bufor pikseli, renderowanie i metody Engine nie są zmieniane.
-  Nie jest wysyłane zdarzenie resize w tym trybie.
-- Zmiana jest krótka: od zdarzenia zwolnienia do zakończenia natywnych
-  procedur upuszczenia. Po zakończeniu, anulowaniu, utracie fokusu,
-  wymianie elementu mapy lub wyłączeniu motywu usuwane są wszystkie
-  tymczasowe właściwości i znaczniki.
-- Przed użyciem sprawdzany jest oryginalny kontener, skala, pozycja
-  i rzeczywista geometria kanwy. Jeżeli po zastosowaniu granic pozycja
-  obrazu się nie zgadza, zmiana jest cofana i panel O informuje
-  o niezgodności. Status „użyto natywnych granic” oznacza poprawną
-  geometrię DOM, nie potwierdzenie prawidłowej akcji serwera.
-- Pełna mapa i klikanie po prawej pozostają domyślne. Wygląd toreb,
-  ekwipunku, czatu i pozostałych paneli nie zmienia się.
-- **Zapasowe przenoszenie** (domyślnie wyłączone): na wypadek gdy
-  dany klient NI rozpoznaje wyrzucanie za pomocą wewnętrznych wymiarów
-  kanwy zamiast DOM. Po rzeczywistym rozpoczęciu przeciągania na krótko
-  przywraca oryginalną rozdzielczość mapy (taką samą jak potwierdzony
-  test natywnej mapy), a po upuszczeniu automatycznie ją powiększa.
-  W tym opcjonalnym trybie mapa może się na chwilę zmniejszyć i
-  przerysować. Nie aktywuje się przy zwykłym kliknięciu bez przeciągania.
-- Testy lokalne: poprawność składni, symulowane granice przy skalach
-  75%, 100%, 125% i marginesach, niezmieniony rozmiar bufora i prostokąt
-  kanwy, rollback niezgodnego układu, geometria przy zwolnieniu,
-  cele nad siatką i zwykłą mapą, sprzątanie oraz tryb zapasowy.
-  Rzeczywisty kod silnika obsługujący upuszczenie nie był dostępny do
-  testów; działanie głównego rozwiązania w NI należy potwierdzić.
-
-Po aktualizacji nie włączaj trybu zapasowego od razu. Sprawdź najpierw
-przenoszenie taniego przedmiotu przy pełnej mapie i pozostawionych
-natywnych współrzędnych wyposażenia. Jeśli nadal pojawi się komunikat,
-anuluj go i sprawdź status pod przyciskiem O. Zgłoś rezultat — pozwoli
-to odróżnić problem geometrii DOM od wewnętrznych wymiarów Engine.
+Po aktualizacji odśwież stronę, aby usunąć tymczasowy kod z konsoli
+i stare procedury. Przetestuj przeniesienie taniego przedmiotu w torbie,
+do wyposażenia i między torbami, a także kliknięcia po obu stronach mapy.
+Przy próbie upuszczenia na rzeczywistej mapie sprawdź komunikat i go anuluj.

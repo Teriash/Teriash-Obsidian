@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.3
+// @version      0.2.4
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.3';
+  const VERSION = '0.2.4';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -49,7 +49,7 @@
   const GROUP_SELECTOR = [...new Set(GROUPS.map(g=>g.selector))].join(',');
   const ACTION_PARTS = '.hp-indicator-wrapper,.hp-indicator,.exp-bar-wrapper,.bottom-panel-pointer-bg,.slots,.skill-usable-slots,.lagmeter,.battle-bars-wrapper';
   const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu';
-  const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,nativeInventory:true,inventoryModeVersion:2,collapseBags:false,hideChat:false,showLauncher:true,dragNativeViewport:false,chatSize:null};
+  const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,nativeInventory:true,inventoryModeVersion:2,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
   let cfg = readSettings(), editing = false, game = null, gameCanvas = null, active = false;
   let mapState = null, mapBusy = false, mapTimer = 0, mapStartTimer = 0, mapRetries = 0, mapStatus = 'Przygotowywanie pełnej mapy…';
@@ -57,8 +57,8 @@
   let host = null, shadow = null, controls = null, handleLayer = null, resizeHandle = null, bagHost = null, bagToggle = null, menuOpen = false;
   const sizedChatNodes=new Set(), alignedModuleNodes=new Set(), realLayoutNodes=new Set();
   let inventoryLayoutFallback=false,itemPointerDown=false,pendingItemLayout=false,itemUnlockTimer=0;
-  let guardedMapLayer=null, nativeMapDiagnostic=false,pendingMapResize=false;
-  let dropGeometry=null,dragViewportPaused=false,dropGeometryFailed=false,dropReleaseStarted=false,itemPointerOrigin=null,itemMoved=false,dropGeometryApplied=false;
+  let pendingMapResize=false;
+  const nativeDropHooks=new WeakMap();
   let chatLayout=null, booted=false, chatRefresh=false, chatStyleObserver=null;
   const chatInline=new Map();
   function readSettings() {
@@ -78,7 +78,7 @@
     out.collapseBags=out.collapseBags===true;
     out.nativeInventory=v.inventoryModeVersion===2?v.nativeInventory!==false:true;
     out.inventoryModeVersion=2;
-    out.dragNativeViewport=out.dragNativeViewport===true;
+    delete out.dragNativeViewport; // migrate obsolete 0.2.3 diagnostic option
     const c=v.chatSize;
     out.chatSize=c&&Number.isFinite(c.width)&&Number.isFinite(c.height)?{width:Math.max(180,c.width),height:Math.max(110,c.height)}:null;
     return out;
@@ -354,14 +354,6 @@ html.to-active:not(.to-item-hold) .game-window-positioner :is(.main-column,.posi
   .inventory-grid,.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.stats-wrapper,
   .widget-button,.button,.btn,.item,.slot,.item-slot,[tip-id],[data-tip-type],[role="button"],button,input,textarea,select,a
 ):not(:where(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item,.ui-draggable-dragging *,.dragged-item *,.drag-helper *,.item-dragging *,.dragging-item *,.dragging.item *)) {pointer-events:auto!important;}
-/* The full-size canvas extends behind the right-hand HUD. During an item
-   gesture only, do not let the game layer compete with a real bag/grid/
-   equipment drop target. The map is still drawn at the same size, and
-   actual map drops remain owned by NI. */
-html.to-active .game-window-positioner .game-layer[data-to-drop-guard],
-html.to-active .game-window-positioner .game-layer[data-to-drop-guard] #GAME_CANVAS {
-  pointer-events:none!important;
-}
 /* A resizable chat retains its bottom edge and native controls. */
 html.to-active .game-window-positioner [data-to-chat-size] {
   box-sizing:border-box!important;width:var(--to-chat-w)!important;max-width:none!important;min-width:0!important;
@@ -390,23 +382,6 @@ html.to-active.to-hide-chat .game-window-positioner :is(.new-chat-window,.chat-i
 html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
   left:var(--to-map-x)!important;top:var(--to-map-y)!important;right:auto!important;bottom:auto!important;
   width:var(--to-map-w)!important;height:var(--to-map-h)!important;max-width:none!important;max-height:none!important;
-}
-/* 0.2.3: separate the native game-layer rectangle (used by legacy NI
-   drop tests) from the expanded real canvas. No resize or canvas drawing
-   hook during this short lease. The canvas remains a child of game-layer. */
-html.to-active .game-window-positioner .game-layer[data-to-map-expand][data-to-native-drop-bounds] {
-  left:var(--to-native-drop-x)!important;top:var(--to-native-drop-y)!important;
-  right:auto!important;bottom:auto!important;box-sizing:border-box!important;
-  width:var(--to-native-drop-w)!important;height:var(--to-native-drop-h)!important;
-  max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
-  overflow:visible!important;
-}
-html.to-active .game-window-positioner .game-layer[data-to-native-drop-bounds] > #GAME_CANVAS[data-to-preserve-visual-map] {
-  position:absolute!important;left:var(--to-visual-map-x)!important;top:var(--to-visual-map-y)!important;
-  right:auto!important;bottom:auto!important;box-sizing:border-box!important;
-  width:var(--to-visual-map-w)!important;height:var(--to-visual-map-h)!important;
-  min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
-  margin:0!important;
 }
 /* 0.1.3 – complete Obsidian window system. NI selectors taken from the
    existing Galaxy theme, but no Galaxy textures, engine hooks or HUD geometry. */
@@ -809,7 +784,6 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     conflict.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     window.addEventListener('resize',onResize,{passive:true});
     document.addEventListener('pointerdown',beginNativeItemPointer,true);
-    document.addEventListener('pointermove',updateItemDropGuard,{capture:true,passive:true});
     document.addEventListener('pointerup',endNativeItemPointer,true);
     document.addEventListener('mouseup',endNativeItemPointer,true);
     document.addEventListener('dragend',endNativeItemPointer,true);
@@ -888,7 +862,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     if (next===game) return;
     rollbackMap('Natywny rozmiar mapy',false);
     cancelDrag();cancelChatResize(); observer?.disconnect();sizeObserver?.disconnect();
-    clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;restoreDropGeometry();setDropGuard(null);nativeMapDiagnostic=false;pendingMapResize=false;dragViewportPaused=false;dropReleaseStarted=false;dropGeometryFailed=false;dropGeometryApplied=false;itemPointerOrigin=null;itemMoved=false;clearGroups();host?.remove();bagHost?.remove();host=shadow=controls=handleLayer=resizeHandle=bagHost=bagToggle=null;game=next;gameCanvas=game?.querySelector('#GAME_CANVAS')||null;
+    clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;pendingMapResize=false;clearGroups();host?.remove();bagHost?.remove();host=shadow=controls=handleLayer=resizeHandle=bagHost=bagToggle=null;game=next;gameCanvas=game?.querySelector('#GAME_CANVAS')||null;
     active=false;rootState();
     if (!game)return;
     makeControls();
@@ -917,144 +891,107 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     const on=rootState();if(!game)return;
     if(active!==on) {
       active=on;
-      if(!active){clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;restoreDropGeometry();setDropGuard(null);nativeMapDiagnostic=false;pendingMapResize=false;dragViewportPaused=false;dropReleaseStarted=false;dropGeometryFailed=false;dropGeometryApplied=false;itemPointerOrigin=null;itemMoved=false;rootState();cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
+      if(!active){clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;pendingMapResize=false;rootState();cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
       else {queueLayout();scheduleFullMap();styleExistingWindows();}
     }
     if(host)host.hidden=!active&&!cfg.showLauncher&&!menuOpen;
     renderMenu();
   }
-  // The target has to be in the actual native inventory, not merely in a
-  // broad right-column bounding box. Ignore foreign modals and drag ghosts.
-  const DROP_TARGETS='.inventory-grid,.bag-slot-wrapper,.eq-slot';
-  const DROP_REGION='.main-column,.positioner.right,.inventory_wrapper,.inventory-wrapper,.character_wrapper,.interface-element-equipment,.interface-element-equipment-with-additional-bag';
-  const DROP_GHOST='.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item';
-  const DROP_BLOCK='.border-window,.loot-window,.shop-wrapper,.dialogue-window,.popup-menu,.tip-layer,.sticky-tips-layer';
-  function nativeDropTargetAt(x,y,allowGeometry=false){
-    if(!game||cfg.hideInventory||!Number.isFinite(x)||!Number.isFinite(y))return null;
-    const valid=t=>{
-      if(!t||!t.closest(DROP_REGION)||!game.contains(t)||t.closest(DROP_BLOCK+','+DROP_GHOST))return false;
-      if(cfg.collapseBags&&t.matches('.inventory-grid,.bag-slot-wrapper'))return false;
-      const r=t.getBoundingClientRect();
-      return r.width>2&&r.height>2&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom&&getComputedStyle(t).visibility!=='hidden'&&getComputedStyle(t).display!=='none';
-    };
-    for(const n of document.elementsFromPoint(x,y)){
-      if(!game.contains(n))continue;
-      if(n.closest(DROP_GHOST))continue;
-      if(n.closest('.tip-layer,.sticky-tips-layer'))continue;
-      if(n.closest(DROP_BLOCK))return null;
-      const t=n.closest(DROP_TARGETS);
-      if(valid(t))return t;
+  // 0.2.4: intercept ONLY NI's registered map-drop callback. The actual
+  // inventory/equipment/bag pointerDroppable handlers keep their priority,
+  // event arguments and server-side behavior. No canvas hit-rule or geometry
+  // changes, no synthetic events, no direct moveitem requests.
+  const NATIVE_DROP_TARGETS='.inventory-grid,.equipment-wrapper,.bags-navigation';
+  function nativeInventoryAt(x,y){
+    if(!active||!game?.isConnected||cfg.hideInventory||!Number.isFinite(x)||!Number.isFinite(y))return false;
+    for(const node of game.querySelectorAll(NATIVE_DROP_TARGETS)){
+      if(!node.closest('.main-column,.positioner.right,.character_wrapper,.inventory_wrapper,.inventory-wrapper'))continue;
+      if(cfg.collapseBags&&node.matches('.inventory-grid,.bags-navigation'))continue;
+      const r=node.getBoundingClientRect(),style=getComputedStyle(node);
+      if(r.width>0&&r.height>0&&style.visibility==='visible'&&style.display!=='none'&&
+         x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return true;
     }
-    // A native client can temporarily mark a valid slot pointer-events:none
-    // while holding an item. Use its visible physical rectangle only at
-    // release, never broad inventory wrapper bounds or a hidden modal.
-    if(allowGeometry)for(const t of game.querySelectorAll(DROP_TARGETS))if(valid(t))return t;
-    return null;
+    return false;
   }
-  const NATIVE_DROP_KEYS=['--to-native-drop-x','--to-native-drop-y','--to-native-drop-w','--to-native-drop-h'];
-  const VISUAL_MAP_KEYS=['--to-visual-map-x','--to-visual-map-y','--to-visual-map-w','--to-visual-map-h'];
-  const identityTransform=t=>{if(!t||t==='none')return true;try{const m=new DOMMatrixReadOnly(t);return m.isIdentity;}catch(_){return false;}};
-  const rectClose=(a,b,tol=2)=>['left','top','width','height'].every(k=>Number.isFinite(a[k])&&Number.isFinite(b[k])&&Math.abs(a[k]-b[k])<=tol);
-  function putRectVars(node,keys,values){
-    for(let i=0;i<keys.length;i++)node.style.setProperty(keys[i],values[i]+'px');
-  }
-  function restoreDropGeometry(){
-    if(!dropGeometry)return;
-    const {layer,canvas}=dropGeometry;dropGeometry=null;
-    layer.removeAttribute('data-to-native-drop-bounds');canvas.removeAttribute('data-to-preserve-visual-map');
-    for(const k of NATIVE_DROP_KEYS)layer.style.removeProperty(k);
-    for(const k of VISUAL_MAP_KEYS)canvas.style.removeProperty(k);
-  }
-  function splitNativeDropGeometry(state){
-    if(dropGeometry?.layer===state?.layer)return true;
-    if(dropGeometryFailed||!state?.ready||!state.layer?.isConnected||!state.canvas?.isConnected)return false;
-    const {layer,canvas,before}=state,parent=layer.offsetParent;
-    if(!parent||parent!==before.parent||canvas.parentElement!==layer)return false;
-    const p=parent.getBoundingClientRect(),native=before.layerRect;
-    // Do not assume the previous native coordinates after a zoom/window resize.
-    if(!rectClose(p,before.parentRect,3)||parent.clientLeft!==before.clientLeft||parent.clientTop!==before.clientTop)return false;
-    const sx=p.width/(parent.offsetWidth||p.width),sy=p.height/(parent.offsetHeight||p.height);
-    if(!sx||!sy||Math.abs(sx-before.scaleX)>.01||Math.abs(sy-before.scaleY)>.01)return false;
-    const cs=getComputedStyle(canvas),ls=getComputedStyle(layer);
-    if(!identityTransform(cs.transform)||!identityTransform(ls.transform)||!isZeroTranslate(cs.translate||'none')||!isZeroTranslate(ls.translate||'none'))return false;
-    const visual=canvas.getBoundingClientRect(),full=layer.getBoundingClientRect();
-    if(!rectClose(visual,full,3)||visual.width<100||visual.height<100)return false;
-    const localX=full.width/(layer.offsetWidth||full.width),localY=full.height/(layer.offsetHeight||full.height);
-    if(!localX||!localY)return false;
-    const width=canvas.width,height=canvas.height;
-    const marginX=parseFloat(ls.marginLeft)||0,marginY=parseFloat(ls.marginTop)||0;
-    const a=[(native.left-p.left)/sx-parent.clientLeft-marginX,(native.top-p.top)/sy-parent.clientTop-marginY,native.width/localX,native.height/localY];
-    const b=[(visual.left-native.left)/localX-layer.clientLeft,(visual.top-native.top)/localY-layer.clientTop,visual.width/localX,visual.height/localY];
-    if(![...a,...b].every(Number.isFinite))return false;
-    dropGeometry={layer,canvas,visual,width,height};
-    putRectVars(layer,NATIVE_DROP_KEYS,a);putRectVars(canvas,VISUAL_MAP_KEYS,b);
-    canvas.setAttribute('data-to-preserve-visual-map','');
-    layer.setAttribute('data-to-native-drop-bounds','');
-    // Validate both the actual native drop bounds and the visible unchanged
-    // drawing surface. Never change canvas.width/height or dispatch resize.
-    if(!rectClose(layer.getBoundingClientRect(),native,2)||!rectClose(canvas.getBoundingClientRect(),visual,2)||canvas.width!==width||canvas.height!==height){
-      restoreDropGeometry();return false;
+  function ensureNativeMapDropHook(){
+    let engine,manager,pane;
+    try{engine=page.Engine;manager=engine?.map?.groundItems;pane=engine?.map?.$worldPane;}catch(_){return false;}
+    if(!active||!manager||!pane?.[0]||!game?.contains(pane[0])||
+       typeof manager.initDrop!=='function'||typeof pane.pointerDroppable!=='function')return false;
+    const existing=nativeDropHooks.get(manager);
+    if(existing?.wrapper===manager.initDrop){
+      if(existing.pane===pane[0])return existing.registered;
+      // The manager can survive a replacement of the actual map pane.
+      existing.registered=false;
+      try{manager.initDrop();}catch(_){return false;}
+      return existing.registered;
     }
-    return true;
-  }
-  function prepareDropBounds(e){
-    if(!itemPointerDown||!itemMoved||dragViewportPaused||nativeMapDiagnostic||!mapState?.ready||!e)return;
-    if(!nativeDropTargetAt(e.clientX,e.clientY,true)){restoreDropGeometry();return;}
-    dropReleaseStarted=true;
-    setDropGuard(mapState.layer);
-    if(!splitNativeDropGeometry(mapState))dropGeometryFailed=true;
-    else dropGeometryApplied=true;
-  }
-  function pauseNativeViewportForDrag(){
-    // Optional compatibility: actual original viewport, proven by the
-    // manual test. It is not the default and is used only for this gesture.
-    if(!cfg.dragNativeViewport||!mapState||nativeMapDiagnostic||dragViewportPaused)return;
-    dragViewportPaused=true;
-    rollbackMap('Przenoszenie: chwilowy natywny rozmiar mapy',true);
-  }
-  function setDropGuard(layer){
-    if(layer===guardedMapLayer)return;
-    guardedMapLayer?.removeAttribute('data-to-drop-guard');
-    guardedMapLayer=layer;
-    if(layer)layer.setAttribute('data-to-drop-guard','');
-  }
-  function updateItemDropGuard(e){
-    if(!active||!itemPointerDown||dropReleaseStarted)return;
-    if(itemPointerOrigin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-itemPointerOrigin.x,e.clientY-itemPointerOrigin.y)>=3)itemMoved=true;
-    if(e.type==='pointermove'&&itemMoved&&itemPointerOrigin?.fromItem&&cfg.dragNativeViewport)pauseNativeViewportForDrag();
-    const target=nativeDropTargetAt(e.clientX,e.clientY);
-    // Guard only an expanded map: leave the original NI map input unchanged.
-    const layer=target&&mapState?.layer?.isConnected?mapState.layer:null;
-    setDropGuard(layer);
+    const originalInit=manager.initDrop;
+    // Do not call a changed or unknown initializer. The identified NI method
+    // has exactly one registration for map drops, not initialization of items.
+    let src;try{src=Function.prototype.toString.call(originalInit);}catch(_){return false;}
+    if(!src.includes('$worldPane')||!src.includes('pointerDroppable')||
+       !src.includes('item_drop_question')||!src.includes('item_drop_throw'))return false;
+    const state={wrapper:null,pane:null,registered:false};
+    function initializeMapDrop(...args){
+      const world=page.Engine?.map?.$worldPane,register=world?.pointerDroppable;
+      if(!world?.[0]||typeof register!=='function')return originalInit.apply(this,args);
+      const previous=Object.getOwnPropertyDescriptor(world,'pointerDroppable');
+      if(previous&&!previous.configurable)return originalInit.apply(this,args);
+      function registerMapDrop(options,...rest){
+        if(this!==world||!options||typeof options.drop!=='function')return register.apply(this,arguments);
+        const originalDrop=options.drop;
+        // The native drop event is in viewport coordinates, the same coordinate
+        // space as getBoundingClientRect; zoom does not need another conversion.
+        const guarded={...options,drop:function(event,ui){
+          if(nativeInventoryAt(event?.clientX,event?.clientY))return;
+          return originalDrop.apply(this,arguments);
+        }};
+        const result=register.call(this,guarded,...rest);
+        state.pane=world[0];state.registered=true;
+        return result;
+      }
+      try{Object.defineProperty(world,'pointerDroppable',{value:registerMapDrop,writable:true,configurable:true});}
+      catch(_){return originalInit.apply(this,args);}
+      try{return originalInit.apply(this,args);}
+      finally{
+        if(world.pointerDroppable===registerMapDrop){
+          if(previous)Object.defineProperty(world,'pointerDroppable',previous);
+          else delete world.pointerDroppable;
+        }
+      }
+    }
+    state.wrapper=initializeMapDrop;
+    try{
+      manager.initDrop=initializeMapDrop;
+      if(manager.initDrop!==initializeMapDrop)return false;
+      // Register once now, using NI's own existing initializer. Future native
+      // initializations go through the same scoped registration automatically.
+      manager.initDrop();
+      if(!state.registered){manager.initDrop=originalInit;return false;}
+      nativeDropHooks.set(manager,state);
+      return true;
+    }catch(_){
+      if(manager.initDrop===initializeMapDrop)manager.initDrop=originalInit;
+      return false;
+    }
   }
   function beginNativeItemPointer(e){
     if(!active||e.button!==0||!game?.contains(e.target))return;
     if(e.target.closest?.('.item,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
+      // Revalidate the map manager before a drag if it changed after a gateway.
+      ensureNativeMapDropHook();
       clearTimeout(itemUnlockTimer);itemUnlockTimer=0;
-      restoreDropGeometry();dropReleaseStarted=false;dropGeometryFailed=false;dropGeometryApplied=false;itemMoved=false;
-      itemPointerOrigin={x:e.clientX,y:e.clientY,fromItem:!!e.target.closest?.('.item,.bag-slot-wrapper,.eq-slot')};
       itemPointerDown=true;rootState();positionBagToggle();
-      updateItemDropGuard(e);
     }
   }
-  function endNativeItemPointer(e){
+  function endNativeItemPointer(){
     if(!itemPointerDown)return;
-    if(e?.type==='pointerup'||e?.type==='mouseup'||e?.type==='dragend'){
-      if(!dropReleaseStarted){updateItemDropGuard(e);prepareDropBounds(e);}
-      // The mouseup may arrive at a different location than pointerup.
-      else if(Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&!nativeDropTargetAt(e.clientX,e.clientY,true)){
-        restoreDropGeometry();setDropGuard(null);
-      }
-    }
-    if(e?.type==='blur'||e?.type==='pointercancel'){restoreDropGeometry();setDropGuard(null);}
     clearTimeout(itemUnlockTimer);
-    // pointerup precedes native mouseup; keep the native hit-test rules
-    // through all native drop handlers and their immediate callbacks.
+    // Keep only the UI-layout freeze until native handlers finish. The map
+    // retains its expanded rectangle and canvas size throughout the gesture.
     itemUnlockTimer=setTimeout(()=>{
-      itemUnlockTimer=0;itemPointerDown=false;restoreDropGeometry();setDropGuard(null);dropReleaseStarted=false;itemPointerOrigin=null;itemMoved=false;rootState();positionBagToggle();
-      if(dropGeometryFailed&&mapState){mapStatus='Pełna mapa – natywne granice niezgodne; dostępny tryb zapasowy';renderMenu();}
-      else if(dropGeometryApplied&&mapState){mapStatus='Pełna mapa aktywna · użyto natywnych granic';renderMenu();}
-      if(dragViewportPaused){dragViewportPaused=false;if(active&&!nativeMapDiagnostic){mapStatus='Przywracanie pełnej mapy…';scheduleFullMap(50);renderMenu();}}
+      itemUnlockTimer=0;itemPointerDown=false;rootState();positionBagToggle();
       if(pendingItemLayout){pendingItemLayout=false;queueLayout();}
       if(pendingMapResize){pendingMapResize=false;onResize();}
     },120);
@@ -1795,6 +1732,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   function syncLayout() {
     if(!game||!active)return;
     if(itemPointerDown){pendingItemLayout=true;return;}
+    ensureNativeMapDropHook();
     restoreRealLayout();inventoryLayoutFallback=false;
     const oldNodes=[...groups.values()].flat(),oldChat=groups.get('chat')||[];
     for(const n of oldNodes)if(!oldChat.includes(n)){n.removeAttribute('data-to-moved');n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');}
@@ -1947,8 +1885,6 @@ input[type=checkbox]{accent-color:#858a93}
 <label title="Natywne położenie NI. Odznacz, aby eksperymentalnie przesuwać ekwipunek. Klikalność mapy pozostaje niezależna.">Zgodność ekwipunku z NI <input id="native-inventory" type="checkbox"></label>
 <label>Ukryj czat <input id="chat" type="checkbox"></label>
 <div class="status sep" id="mapstatus"></div>
-<label title="Zapasowo przywraca natywną mapę na czas przeciągania, a potem powiększa ją ponownie.">Zapasowe przenoszenie <input id="drag-native-map" type="checkbox"></label>
-<button id="map-diag" title="Tymczasowy test do odświeżenia gry, porównuje upuszczanie na natywnej mapie.">Test natywnej mapy</button>
 <small>Złap prawy górny narożnik czatu, aby zmienić jego rozmiar.</small>
 <button id="reset-chat">Przywróć rozmiar czatu</button>
 <label class="sep">Ikona ustawień <input id="launcher" type="checkbox"></label>
@@ -1975,8 +1911,6 @@ input[type=checkbox]{accent-color:#858a93}
     el('native-inventory').addEventListener('change',e=>{cfg.nativeInventory=e.target.checked;rootState();save();queueLayout();renderMenu();});
     el('chat').addEventListener('change',e=>{cancelChatResize();cfg.hideChat=e.target.checked;save();applyState();queueLayout();});
     el('launcher').addEventListener('change',e=>{cfg.showLauncher=e.target.checked;save();renderMenu();});
-    el('map-diag').addEventListener('click',toggleNativeMapDiagnostic);
-    el('drag-native-map').addEventListener('change',e=>{cfg.dragNativeViewport=e.target.checked;save();});
     el('reset-chat').addEventListener('click',()=>{cancelChatResize();cfg.chatSize=null;rootState();save();queueLayout();});
     resizeHandle.addEventListener('pointerdown',beginChatResize);
     resizeHandle.addEventListener('pointermove',moveChatResize);
@@ -1993,8 +1927,7 @@ input[type=checkbox]{accent-color:#858a93}
     el('inv').checked=cfg.hideInventory;el('fold-bags').checked=cfg.collapseBags;el('native-inventory').checked=cfg.nativeInventory;el('chat').checked=cfg.hideChat;el('launcher').checked=cfg.showLauncher;
     for(const id of ['opacity','edit','reset','inv','fold-bags','native-inventory','chat','reset-chat'])el(id).disabled=!active;
     el('edit').textContent=editing?'Zakończ przesuwanie':'Przesuwaj panele';
-    el('drag-native-map').checked=cfg.dragNativeViewport;el('drag-native-map').disabled=!active||itemPointerDown;
-    el('mapstatus').textContent=mapStatus;el('map-diag').disabled=!active||itemPointerDown;el('map-diag').textContent=nativeMapDiagnostic?'Zakończ test – pełna mapa':'Test natywnej mapy';positionBagToggle();
+    el('mapstatus').textContent=mapStatus;positionBagToggle();
     el('status').textContent=document.documentElement.classList.contains('tg-v2')?'Wyłącz Galaxy, aby uruchomić Obsidian.':!active?'Motyw wyłączony.':editing?'Przeciągnij uchwyty nad panelami.':inventoryLayoutFallback?'Natywne położenie ekwipunku (wykryto niezgodność geometrii).':cfg.nativeInventory?'Natywne położenie ekwipunku. Mapa klikalna w wolnych miejscach.':'Eksperymentalne przesuwanie ekwipunku. Układ zapisywany lokalnie.';
   }
   function showHandles() {
@@ -2078,19 +2011,7 @@ input[type=checkbox]{accent-color:#858a93}
   // Automatic native viewport expansion. CSS only changes the containing geometry.
   // The native resize handler must actually allocate a larger canvas and maintain
   // its coordinate scale. Otherwise the entire attempt is reverted.
-  function toggleNativeMapDiagnostic(){
-    if(!active||itemPointerDown)return;
-    nativeMapDiagnostic=!nativeMapDiagnostic;
-    if(nativeMapDiagnostic){
-      rollbackMap('TEST: natywna mapa (tymczasowo)',true);
-      queueLayout();
-    }else{
-      mapStatus='Przygotowywanie pełnej mapy…';
-      scheduleFullMap(100);renderMenu();
-    }
-  }
   function rollbackMap(message,notifyNative) {
-    restoreDropGeometry();setDropGuard(null);
     clearTimeout(mapTimer);clearTimeout(mapStartTimer);mapTimer=mapStartTimer=0;
     const state=mapState;mapState=null;mapBusy=false;mapStatus=message;
     if(state){
@@ -2101,7 +2022,7 @@ input[type=checkbox]{accent-color:#858a93}
     renderMenu();
   }
   function scheduleFullMap(delay=350,reset=true){
-    if(!active||nativeMapDiagnostic||dragViewportPaused)return;
+    if(!active)return;
     if(itemPointerDown){pendingMapResize=true;return;}
     if(reset)mapRetries=0;
     clearTimeout(mapStartTimer);
@@ -2114,7 +2035,6 @@ input[type=checkbox]{accent-color:#858a93}
   }
   function onResize() {
     if(itemPointerDown){pendingMapResize=true;return;}
-    if(nativeMapDiagnostic){queueLayout();return;}
     if(mapBusy){queueLayout();return;}
     if(mapState){
       const r=mapState.layer.getBoundingClientRect(),g=screenBox();
@@ -2125,12 +2045,13 @@ input[type=checkbox]{accent-color:#858a93}
     queueLayout();
   }
   function tryExpandMap() {
-    if(!active||mapBusy||mapState||nativeMapDiagnostic||dragViewportPaused)return;
+    if(!active||mapBusy||mapState)return;
     if(itemPointerDown){pendingMapResize=true;return;}
     const canvas=game.querySelector('#GAME_CANVAS'),layer=canvas?.closest('.game-layer'),parent=layer?.offsetParent;
     const fail=msg=>retryFullMap(msg);
     let engine;try{engine=page.Engine;}catch(_){return fail('Brak dostępu do silnika NI.');}
     if(!canvas||!layer||!parent||!engine||typeof engine.getCanvasViewSize!=='function')return fail('Brak zgodnego mechanizmu NI – pozostawiono natywną mapę.');
+    ensureNativeMapDropHook();
     const pos=getComputedStyle(layer).position;
     const r=canvas.getBoundingClientRect(),l=layer.getBoundingClientRect(),p=parent.getBoundingClientRect(),g=screenBox();
     if(!['absolute','fixed'].includes(pos)||pos==='fixed'||r.width<100||r.height<100||
@@ -2138,8 +2059,7 @@ input[type=checkbox]{accent-color:#858a93}
     const sx=p.width/(parent.offsetWidth||p.width),sy=p.height/(parent.offsetHeight||p.height);
     if(!sx||!sy||g.right-g.left<r.width-2||g.bottom-g.top<r.height-2)return fail('Brak bezpiecznej przestrzeni na większą mapę.');
     if((g.right-g.left)*(g.bottom-g.top)<r.width*r.height*1.03){mapStatus='Pełna mapa aktywna';renderMenu();return;}
-    const before={w:canvas.width,h:canvas.height,ratioX:canvas.width/r.width,ratioY:canvas.height/r.height,rect:r,layerRect:l,parentRect:p,
-      parent,scaleX:sx,scaleY:sy,clientLeft:parent.clientLeft,clientTop:parent.clientTop};
+    const before={w:canvas.width,h:canvas.height,ratioX:canvas.width/r.width,ratioY:canvas.height/r.height};
     mapState={canvas,layer,before,ready:false};mapBusy=true;mapStatus='Sprawdzanie natywnej rozdzielczości…';renderMenu();
     layer.style.setProperty('--to-map-x',(g.left-p.left)/sx-parent.clientLeft+'px');
     layer.style.setProperty('--to-map-y',(g.top-p.top)/sy-parent.clientTop+'px');
@@ -2158,7 +2078,7 @@ input[type=checkbox]{accent-color:#858a93}
       const fit=Math.abs(a.width-ll.width)<3&&Math.abs(a.height-ll.height)<3&&Math.abs(a.left-ll.left)<3&&Math.abs(a.top-ll.top)<3;
       if(!stillSameScreen){rollbackMap('Dostosowywanie mapy do okna…',true);scheduleFullMap(200);queueLayout();return;}
       if(!canvas.isConnected||!view||!grew||!scaleOk||!fit){rollbackMap('Silnik nie powiększył mapy poprawnie. Przywrócono oryginał.',true);queueLayout();return;}
-      mapState.ready=true;mapBusy=false;mapStatus='Pełna mapa aktywna';renderMenu();queueLayout();
+      mapState.ready=true;mapBusy=false;ensureNativeMapDropHook();mapStatus='Pełna mapa aktywna';renderMenu();queueLayout();
     },900);
   }
   if(document.documentElement)boot();else {const early=new MutationObserver(()=>{if(document.documentElement){early.disconnect();boot();}});early.observe(document,{childList:true});}
