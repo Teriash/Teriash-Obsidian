@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.1.7
+// @version      0.1.8
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.1.7';
+  const VERSION = '0.1.8';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -83,6 +83,7 @@ html.to-active {
   --to-alpha:.86;
   --to-surface:linear-gradient(155deg,rgba(36,38,43,var(--to-alpha)),rgba(12,14,17,var(--to-alpha)) 78%);
   --to-flat:rgba(13,15,18,var(--to-alpha));
+  --to-inventory-surface:rgba(16,18,22,calc(var(--to-alpha,.86)*.86));
   --to-ink:#e0e1e3; --to-muted:#a5a9af; --to-edge:#45484d; --to-light:#73777c;
   --to-line:inset 0 0 0 1px #505359aa;
   --to-shadow:0 3px 9px #0007;
@@ -615,35 +616,44 @@ html.to-active .game-window-positioner [data-to-panel="inventory"]:is(.inventory
   background:transparent!important;border-color:transparent!important;box-shadow:none!important;
 }
 html.to-active .game-window-positioner [data-to-bag-grid] {
-  background-color:rgba(12,14,17,.92)!important;border-color:#303238!important;border-image:none!important;
+  background-color:var(--to-inventory-surface)!important;border-color:#303238!important;border-image:none!important;
   border-radius:5px!important;box-shadow:0 0 0 2px #141619cc,0 0 0 3px #575a6180,0 3px 10px #0005!important;
 }
 html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) :is(.inventory-grid-bg,.inventory-grid.interface-element-item-slot-grid-stretch,.inventory-grid .interface-element-one-item-slot-background-to-repeat):not(:is(.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.item) *) {
-  background-color:rgba(12,14,17,.92)!important;border-image:none!important;
+  background-color:var(--to-inventory-surface)!important;border-image:none!important;
 }
 html.to-active .game-window-positioner .inventory-grid :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation,.equipment-wrapper-outline) *) {
   background:#101216e8!important;border-color:#3a3d4288!important;border-image:none!important;box-shadow:inset 0 0 0 1px #494c524d!important;
 }
-html.to-active .game-window-positioner [data-to-bag-row] {
-  background:var(--to-flat)!important;border-color:transparent!important;border-image:none!important;
-  border-radius:5px!important;box-shadow:0 0 0 1px #51545a88,0 2px 6px #0005!important;
+/* 0.1.8: the five native bag hitboxes supply their own backgrounds.
+   The row is just a positioning container, never a second slot sprite. */
+html.to-active body .game-window-positioner :is(.bags-navigation,.bags-navigation-bg) {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;
+  box-shadow:none!important;
 }
-html.to-active .game-window-positioner .main-column .bags-navigation-bg,
-html.to-active .game-window-positioner .main-column .bags-navigation:not([data-to-bag-row]) {
-  background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
+html.to-active body .game-window-positioner .bags-navigation-bg::before,
+html.to-active body .game-window-positioner .bags-navigation-bg::after {
+  background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
 }
 html.to-active .game-window-positioner .main-column .bags-navigation:not([data-to-bag-row]) {pointer-events:none!important;}
-html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) .bag-slot-wrapper {
-  background-color:#202328d9!important;border-color:#42454a!important;border-radius:4px!important;
-  box-shadow:inset 0 0 0 1px #676a7166!important;
+html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper {
+  background-color:rgba(25,27,32,.78)!important;
+  border-color:transparent!important;border-image:none!important;border-radius:4px!important;
+  box-shadow:inset 0 0 0 1px #777b8466,inset 0 0 5px #090a0d40!important;
 }
-html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) .bag-slot-wrapper:hover {
+/* Only a bag wrapper with a separate native icon or a known GUI backing
+   can safely lose its old background image. An unusual client drawing
+   an actual bag directly on that node keeps its image. */
+html.to-active body .game-window-positioner .bag-slot-wrapper[data-to-bag-slot-skin][data-to-bag-slot-skin] {
+  background-image:none!important;background-repeat:no-repeat!important;
+}
+html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper:hover {
   box-shadow:inset 0 0 0 1px #c2c6cd!important;
 }
 /* Read selection from the native UI: never infer a selected bag from a
    generic click or replace the original selected-state sprite. */
-html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) .bag-slot-wrapper:is(.selected,.active,.current,.chosen,.is-selected,.is-active,.selected-bag,.active-bag,.bag-selected,.bag-slot-selected,[data-selected="true"],[aria-selected="true"],[aria-current="true"],[data-active="true"]),
-html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) .bag-slot-wrapper:has(> :is(.selected,.active,.selected-bag,.active-bag,.is-selected,[aria-selected="true"])),
+html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper:is(.selected,.active,.current,.chosen,.is-selected,.is-active,.selected-bag,.active-bag,.bag-selected,.bag-slot-selected,[data-selected="true"],[aria-selected="true"],[aria-current="true"],[data-active="true"]),
+html.to-active body .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper,.bags-navigation) .bag-slot-wrapper:has(> :is(.selected,.active,.selected-bag,.active-bag,.is-selected,[aria-selected="true"])),
 html.to-active .game-window-positioner .bags-navigation :is(.selected-bag,.active-bag) {
   background-color:#484c54!important;box-shadow:inset 0 0 0 1px #dce0e6,inset 0 -3px #b1b8c2!important;
 }
@@ -673,10 +683,10 @@ html.to-active .game-window-positioner [data-to-eq-control] {
    ones. Fractional cell spacing follows the real grid box, not fixed pixels.
    No changes to native item geometry, sprites or rarity colours. */
 html.to-active body .game-window-positioner [data-to-bag-grid][data-to-grid-skin][data-to-grid-skin][data-to-grid-skin][data-to-grid-skin][data-to-grid-skin] {
-  background-color:#101216f0!important;
+  background-color:var(--to-inventory-surface)!important;
   background-image:linear-gradient(to right,#53575d80 1px,transparent 1px),linear-gradient(to bottom,#53575d80 1px,transparent 1px)!important;
-  background-size:calc(100% / var(--to-grid-cols,7)) calc(100% / var(--to-grid-rows,6))!important;
-  background-repeat:repeat!important;background-position:0 0!important;
+  background-size:var(--to-grid-cell-w,calc(100% / var(--to-grid-cols,7))) var(--to-grid-cell-h,calc(100% / var(--to-grid-rows,6)))!important;
+  background-repeat:repeat!important;background-position:var(--to-grid-offset-x,0%) var(--to-grid-offset-y,0%)!important;
   background-origin:border-box!important;background-clip:border-box!important;
   background-blend-mode:normal!important;filter:none!important;
 }
@@ -689,6 +699,11 @@ html.to-active body .game-window-positioner [data-to-grid-clear][data-to-grid-cl
 html.to-active body .game-window-positioner [data-to-grid-skin][data-to-grid-skin] :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile,.interface-element-one-item-slot-background-to-repeat):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:has(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation) *) {
   background:transparent!important;border-color:transparent!important;border-image:none!important;
   box-shadow:none!important;filter:none!important;
+}
+/* The transparent inventory surface is painted only once, including
+   builds with an inventory wrapper or native grid-bg behind the item grid. */
+html.to-active body .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper):has(.inventory-grid) {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
 }
 /* Native tooltips already stack above the interface-layer. In clients
    where a tooltip layer is directly inside it, keep that layer above the
@@ -815,7 +830,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
         if(n.matches('.new-chat-window,.chat-input-wrapper')||n.querySelector?.('.new-chat-window,.chat-input-wrapper')){chatRefresh=true;queueLayout();return;}
         if(r.target.closest?.('.new-chat-window')&&n.matches('.scroll-wrapper,.chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper')){chatRefresh=true;queueLayout();return;}
         if(r.target.closest?.('[data-to-panel="equipment"]')&&!r.target.closest?.('.item,.eq-slot')&&(n.matches('button,[tip-id],[data-tip-type]')||SET_CONTROL.test(controlDescriptor(n))||FIGHT_CONTROL.test(controlDescriptor(n)))){queueLayout();return;}
-        if(r.target.closest?.('[data-to-panel="inventory"]')&&n.matches('.bag-slot-wrapper,.item,.bags-navigation-bg'))continue;
+        if(r.target.closest?.('[data-to-panel="inventory"]')&&n.matches('.item,.bags-navigation-bg'))continue;
         if(n.matches(GROUP_SELECTOR)||n.matches('.positioner,.main-column,.chat-layer')||
            (!r.target.closest?.(GROUP_SELECTOR+',.tip-layer,.loot-window')&&n.querySelector(GROUP_SELECTOR))){
           queueLayout();return;
@@ -964,8 +979,8 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   }
   function clearModuleAlignment(){
     for(const n of alignedModuleNodes){
-      n.removeAttribute('data-to-module-align');n.removeAttribute('data-to-bag-grid');n.removeAttribute('data-to-bag-row');n.removeAttribute('data-to-eq-control');n.removeAttribute('data-to-native-grid-texture');n.removeAttribute('data-to-grid-skin');n.removeAttribute('data-to-grid-clear');
-      n.style.removeProperty('--to-grid-cols');n.style.removeProperty('--to-grid-rows');
+      n.removeAttribute('data-to-module-align');n.removeAttribute('data-to-bag-grid');n.removeAttribute('data-to-bag-row');n.removeAttribute('data-to-eq-control');n.removeAttribute('data-to-native-grid-texture');n.removeAttribute('data-to-grid-skin');n.removeAttribute('data-to-grid-clear');n.removeAttribute('data-to-bag-slot-skin');
+      for(const key of ['--to-grid-cols','--to-grid-rows','--to-grid-cell-w','--to-grid-cell-h','--to-grid-offset-x','--to-grid-offset-y'])n.style.removeProperty(key);
       n.style.removeProperty('--to-align-x');n.style.removeProperty('--to-align-y');
     }
     alignedModuleNodes.clear();
@@ -1084,6 +1099,46 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     if(Math.abs(ratio-cols/rows)/(cols/rows)>.10)return null;
     return {cols,rows,cellWidth:r.width/cols,cellHeight:r.height/rows};
   }
+  function fitGridAxis(centres,start,length,count){
+    const nominal=length/count, pairs=centres.map(v=>({v:v-start,i:Math.round((v-start)/nominal-.5)}))
+      .filter(p=>p.i>=0&&p.i<count&&Math.abs(p.v-(p.i+.5)*nominal)<=nominal*.23);
+    if(pairs.length<2)return null;
+    const median=a=>{const x=a.slice().sort((a,b)=>a-b),mid=(x.length-1)/2;return (x[Math.floor(mid)]+x[Math.ceil(mid)])/2;};
+    const byIndex=new Map();
+    for(const p of pairs){if(!byIndex.has(p.i))byIndex.set(p.i,[]);byIndex.get(p.i).push(p.v);}
+    const cells=[...byIndex].map(([i,v])=>({i,v:median(v)})).sort((a,b)=>a.i-b.i);
+    if(cells.length<2)return null;
+    const span=cells[cells.length-1].i-cells[0].i;
+    if(span<2)return null;
+    const pitches=[];
+    for(let i=0;i<cells.length;i++)for(let j=i+1;j<cells.length;j++)if(cells[j].i-cells[i].i>=2)
+      pitches.push((cells[j].v-cells[i].v)/(cells[j].i-cells[i].i));
+    const pitch=median(pitches),offset=median(cells.map(p=>p.v-(p.i+.5)*pitch));
+    const tolerance=Math.max(1.5,nominal*.045);
+    // Reject shifted icons, drag helpers, inconsistent pitches and incompatible
+    // geometry; do not make a guess that would move the entire lattice.
+    if(!Number.isFinite(pitch)||Math.abs(pitch-nominal)>nominal*.05||
+       Math.abs(offset)>nominal*.15||Math.abs(offset+pitch*count-length)>nominal*.15||
+       cells.some(p=>Math.abs(p.v-offset-(p.i+.5)*pitch)>tolerance))return null;
+    return {size:pitch/length*100+'%',position:offset/(length-pitch)*100+'%'};
+  }
+  function calibrateBagGrid(grid,gr,spec){
+    const rects=[...grid.querySelectorAll('.item')].filter(n=>rendered(n)&&!n.parentElement?.closest('.item')&&!n.closest('.ui-draggable-dragging,.dragged-item,.drag-helper,.bag-slot-wrapper')).map(n=>n.getBoundingClientRect())
+      .filter(r=>r.width>=spec.cellWidth*.58&&r.width<=spec.cellWidth*1.12&&r.height>=spec.cellHeight*.58&&r.height<=spec.cellHeight*1.12&&r.left>=gr.left-2&&r.right<=gr.right+2&&r.top>=gr.top-2&&r.bottom<=gr.bottom+2);
+    const x=fitGridAxis(rects.map(r=>(r.left+r.right)/2),gr.left,gr.width,spec.cols);
+    const y=fitGridAxis(rects.map(r=>(r.top+r.bottom)/2),gr.top,gr.height,spec.rows);
+    if(x){grid.style.setProperty('--to-grid-cell-w',x.size);grid.style.setProperty('--to-grid-offset-x',x.position);}
+    if(y){grid.style.setProperty('--to-grid-cell-h',y.size);grid.style.setProperty('--to-grid-offset-y',y.position);}
+  }
+  function skinBagSlot(slot){
+    if(slot.matches('.item'))return;
+    const image=getComputedStyle(slot).backgroundImage||'none';
+    // Native bag artwork usually sits in a child .item/img. Otherwise only
+    // remove known GUI decoration, never a direct item artwork URL.
+    const childIcon=slot.querySelector('.item,img,.bag-icon,.item-icon');
+    const guiBacking=/\/img\/gui\//i.test(image)&&!/(?:\/items?\/|\/item-icons?\/)/i.test(image);
+    if(image==='none'||childIcon||guiBacking)markModule(slot,'data-to-bag-slot-skin');
+  }
   function sameGridBacking(r,g){
     const overlap=Math.max(0,Math.min(r.right,g.right)-Math.max(r.left,g.left))*Math.max(0,Math.min(r.bottom,g.bottom)-Math.max(r.top,g.top));
     const area=g.width*g.height;
@@ -1100,13 +1155,18 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     markModule(grid,'data-to-grid-skin');
     grid.style.setProperty('--to-grid-cols',String(spec.cols));
     grid.style.setProperty('--to-grid-rows',String(spec.rows));
+    calibrateBagGrid(grid,gr,spec);
     // Some NI builds insert an independent grid-backing inside or next to
     // the items. Only clear large, purely decorative copies aligned with
     // the same area; keep game hit areas, item tiles and bag tabs intact.
     const extra=[...grid.querySelectorAll('.interface-element-one-item-slot-background-to-repeat,.inventory-grid-bg')];
     for(const n of new Set([...backgrounds,...extra])){
-      if(n===grid||n.contains(grid)||!rendered(n)||n.matches('.item,.eq-slot,.bag-slot-wrapper')||n.querySelector('.item,.eq-slot,.bag-slot-wrapper'))continue;
-      if(sameGridBacking(n.getBoundingClientRect(),gr))markModule(n,'data-to-grid-clear');
+      if(n===grid||!rendered(n)||n.matches('.item,.eq-slot,.bag-slot-wrapper'))continue;
+      // A known grid background can itself contain the item layer. Clear only
+      // its own paint, not the children or the node's geometry.
+      const backing=n.matches('.inventory-grid-bg');
+      if(!backing&&(n.contains(grid)||n.querySelector('.item,.eq-slot,.bag-slot-wrapper')))continue;
+      if(sameGridBacking(n.getBoundingClientRect(),gr)||(backing&&n.contains(grid)))markModule(n,'data-to-grid-clear');
     }
   }
   function alignInventory(nodes){
@@ -1120,6 +1180,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     applyBagGridSkin(grid,backgrounds);
     const rows=partsOf(nodes,'.bags-navigation').filter(n=>!n.contains(grid));
     const slots=partsOf(nodes,'.bag-slot-wrapper').filter(n=>!grid.contains(n));
+    for(const slot of slots)skinBagSlot(slot);
     const row=rows[0];
     const slotBounds=bounds(slots,true);
     const rb=row?.getBoundingClientRect();
@@ -1139,7 +1200,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     // Use painted parts rather than full-size transparent wrappers for
     // alignment, clamping, handles and the fold switch.
     if(id==='inventory'){
-      const parts=partsOf(nodes,'.inventory-grid,.inventory-grid-bg,.bags-navigation,.bag-slot-wrapper').filter(n=>!n.matches('.bags-navigation')||n.hasAttribute('data-to-bag-row'));
+      const parts=partsOf(nodes,'.inventory-grid,.inventory-grid-bg,.bags-navigation,.bag-slot-wrapper').filter(n=>!n.hasAttribute('data-to-grid-clear')&&(!n.matches('.bags-navigation')||!n.querySelector('.bag-slot-wrapper')));
       return bounds(parts.length?parts:nodes,true);
     }
     return bounds(nodes,true);
