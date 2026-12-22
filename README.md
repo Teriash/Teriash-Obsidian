@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.0 (alpha)
+# Teriash Obsidian — v0.2.1 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -218,3 +218,62 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
   podczas przeciągania i podmiany dekoracyjnych warstw grafik przeszły
   poprawnie. Rzeczywiste upuszczanie przedmiotów nadal wymaga testu
   w grze (najpierw na tanim przedmiocie; anuluj ewentualny komunikat).
+
+## v0.2.1 — zgodność przeciągania i tło ikon toreb
+
+- Uwzględniono natywną klasę `interface-element-bag-eq-icon-background`
+  (znaną również z selektorów Galaxy) oraz dekoracyjne kafelki w obrębie
+  paska toreb. Usuwane są wyłącznie warstwy tła, cienia i obrzeży, także
+  w pseudoelementach. Ikony, liczby i siatka pod torbami pozostają.
+- Domyślnie po aktualizacji włączona jest opcja **Zgodność ekwipunku z NI**.
+  Układ wyposażenia i toreb wraca na natywne współrzędne, a reguły
+  Obsidian wymuszające obsługę kliknięć w prawej kolumnie są wyłączone.
+  Zachowano zapisane własne położenia. Można je przywrócić odznaczając
+  zgodność, lecz przesuwanie ekwipunku jest obecnie eksperymentalne.
+  W trybie zgodności niektóre puste fragmenty prawej kolumny mogą znów
+  przechwytywać kliknięcia; pełna mapa i styl pozostają aktywne.
+- Na czas trzymania przedmiotu zawieszane są również pozostałe reguły
+  przechwytywania/przepuszczania kliknięć Obsidian i aktualizacje układu,
+  a przełącznik Torby nie przechwytuje upuszczenia. Przywracanie reguł
+  następuje dopiero po natywnych zdarzeniach pointerup i mouseup.
+- Nie podmieniono funkcji gry, zdarzeń upuszczania ani komunikatu
+  potwierdzenia wyrzucenia. Nie ma automatycznego akceptowania.
+- Test lokalny: składnia, migracja ustawień, zachowanie własnych pozycji,
+  cykl blokady, warunkowe selektory pointer-events i selektory tła.
+  Nadal konieczny test rzeczywistego przenoszenia w NI. Najpierw użyj
+  taniego przedmiotu i anuluj nieoczekiwany komunikat.
+
+### Jeżeli komunikat nadal występuje
+
+1. Zweryfikuj, że panel O pokazuje wersję 0.2.1 i zaznaczoną opcję
+   Zgodność ekwipunku z NI. Odśwież grę.
+2. Jeśli to nie pomaga, testowo wyłącz motyw opcją Motyw aktywny
+   i odśwież grę; sprawdź, czy problem występuje też bez Obsidian.
+3. Jeżeli błąd występuje wyłącznie w Obsidian, poniższy jednorazowy
+   kod diagnostyczny w konsoli F12 pokazuje rzeczywisty cel zdarzenia
+   i warstwy pod kursorem. Uruchom go, po czym przeciągnij tani przedmiot.
+   Kod nie klika, nie zmienia danych gry i przestaje nasłuchiwać po 30 s.
+
+```js
+(() => {
+  const describe = n => {
+    if (!(n instanceof Element)) return null;
+    const r = n.getBoundingClientRect(), st = getComputedStyle(n);
+    return { tag: n.tagName, id: n.id,
+      cls: String(n.className).slice(0, 180),
+      pointer: st.pointerEvents, z: st.zIndex,
+      x: Math.round(r.x), y: Math.round(r.y),
+      w: Math.round(r.width), h: Math.round(r.height) };
+  };
+  const events = ['pointerdown', 'pointerup', 'mouseup'];
+  const log = e => {
+    if (e.button !== 0) return;
+    console.log('OBSIDIAN DROP', e.type, e.clientX, e.clientY,
+      document.documentElement.classList.contains('to-item-hold'));
+    console.table([describe(e.target),
+      ...document.elementsFromPoint(e.clientX,e.clientY).slice(0,8).map(describe)]);
+  };
+  events.forEach(t => document.addEventListener(t, log, true));
+  setTimeout(() => events.forEach(t => document.removeEventListener(t, log, true)), 30000);
+})();
+```
