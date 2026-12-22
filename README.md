@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.0 (alpha)
+# Teriash Obsidian — v0.1.1 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -18,12 +18,12 @@ w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba ut
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
 
 ## Ustawienia
-- Mała ikona **O** w lewym górnym rogu gry otwiera ustawienia.
+- Mała ikona **O** obok górnych lewych widgetów otwiera ustawienia.
 - **Widoczność tła**: 50–96% (dotyczy pływających powierzchni).
 - **Przesuwaj panele**: przeciągnij podpisane uchwyty nad wykrytymi grupami UI;
-  zakończ przesuwanie po ustawieniu pozycji. Położenie zapisuje się w Tampermonkey.
+  okno ustawień znika na czas przesuwania; zakończ przesuwanie przyciskiem ✓ po ustawieniu pozycji. Położenie zapisuje się w Tampermonkey.
 - **Ukryj ekwipunek / czat**: ukrywa wykryte grupy wizualnie, bez usuwania danych.
-- **Przywróć położenie**: przywraca domyślny układ, pokazuje ukryte panele i zamyka test mapy.
+- **Przywróć położenie**: przywraca domyślny układ i pokazuje ukryte panele, nie wyłącza testu powiększonej mapy.
 - Gdy ukryjesz ikonę O, ustawienia są nadal dostępne z menu Tampermonkey.
 - Jeśli Galaxy jest uruchomiony, Obsidian pozostaje nieaktywny, aby nie mieszać motywów.
 
@@ -53,3 +53,12 @@ mechanizmu przywracania rozmiaru w symulacji. Nie sprawdzono działania na zalog
 grze ani wizualnego wyglądu w przeglądarce — ostateczne rozmieszczenie zależy od
 natywnego układu NI, rozdzielczości i konfiguracji gracza. Brakujące selektory trzeba
 dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
+
+## Zmiany w v0.1.1
+- Usunięcie tła znanych srebrnych separatorów bocznych i dekoracji wokół XP/TTL; bez usuwania obszarów klikalnych lub rzeczywistych wartości pasków.
+- Uniesiony dolny HUD z uwzględnieniem rzeczywistych wymiarów widocznych części, także kuli HP.
+- Grafitowe sloty skrótów, niezależne grupy widgetów w czterech narożnikach i odstępy 10–12 px od ich dotychczasowych pozycji.
+- Zneutralizowane tło nawigacji toreb i statystyk; bez zmiany grafik przedmiotów i kolorów rzadkości.
+- Mniej kolizji z ustawieniami: przycisk O po prawej od lewego górnego zestawu widgetów, panel składa się podczas edycji.
+- Dotychczas zapisane pozycje profilu, czatu, dolnego HUD-u i wykrytych paneli zachowane. Grupy widgetów otrzymują nowe niezależne identyfikatory. Można przywrócić bieżące domyślne pozycje.
+- Testy lokalne: składnia JS i funkcje ograniczeń położenia, identyfikacji narożników, powiększenia mapy i przywracania rozmiaru. Nie testowano tej wersji w zalogowanej grze; selektory bazują na poprzednim motywie i przesłanych zrzutach.
