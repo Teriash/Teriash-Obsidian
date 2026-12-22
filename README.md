@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.4 (alpha)
+# Teriash Obsidian — v0.1.5 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -107,3 +107,23 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
 - Zachowane ustawienia rozmiaru, przesuwanie grupy oraz natywne chowanie C.
   Poprawka nie zmienia kolorystyki ani innych paneli.
 - Sprawdzono składnię i symulacje układu; nie testowano w zalogowanej grze.
+
+## Zmiany w v0.1.5 — pływający ekwipunek
+- Dwa niezależne moduły: „Wyposażenie / statystyki” i „Torby / przedmioty”.
+  W domyślnym układzie pierwszy jest wyrównany u góry, drugi pod nim, przy
+  prawej krawędzi. W trybie edycji każdy ma osobny uchwyt. Dotychczas zapisane
+  położenie wyposażenia i ekwipunku ma pierwszeństwo; wcześniejsza pozycja
+  statystyk służy jako zapasowa pozycja wspólnego modułu.
+- Torby są centrowane nad właściwą siatką przedmiotów. Mniej ozdobnych ramek,
+  grafitowe tła i delikatne obramowania; zachowane natywne grafiki, kolory
+  rzadkości i wymiary pól. Wyróżnienie aktywnej torby wykorzystuje natywne
+  klasy / atrybuty zaznaczenia, nie zgaduje stanu na podstawie kliknięć.
+- Mały przycisk „Torby” obok dolnego modułu zwija samą nawigację toreb i siatkę.
+  Wyposażenie i statystyki zostają widoczne. Stan jest zapisywany lokalnie.
+  Dotychczasowa opcja „Ukryj ekwipunek” nadal ukrywa oba moduły.
+- Przywrócenie położenia resetuje także zwinięcie toreb. Poprawka czatu z v0.1.4
+  pozostaje w kodzie. Nie zmieniono silnika, funkcji ruchu ani obsługi przedmiotów.
+- Testy: składnia oraz symulacja czterech wariantów położenia toreb (wąski /
+  szeroki pasek, wspólny / osobny kontener), niezależne przesuwanie, zapis
+  zwinięcia, przywracanie natywnych pozycji i regresja czatu. Testy wyglądu i
+  faktycznego przeciągania przedmiotów w NI wymagają uruchomienia gry.
