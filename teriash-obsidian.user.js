@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.1.2
+// @version      0.1.3
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.1.2';
+  const VERSION = '0.1.3';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -54,6 +54,8 @@
   let raf = 0, drag = null, chatResize = null, chatFrame = 0, groups = new Map(), observer = null, sizeObserver = null;
   let host = null, shadow = null, controls = null, handleLayer = null, resizeHandle = null, menuOpen = false;
   const sizedChatNodes=new Set();
+  let chatLayout=null, booted=false, chatRefresh=false, chatStyleObserver=null;
+  const chatInline=new Map();
   function readSettings() {
     let v={};
     try { v = GM_getValue(KEY,{}) || {}; } catch (_) {}
@@ -210,7 +212,7 @@ html.to-active .game-window-positioner .tip-wrapper.normal-tip:not(:has(.item-he
 html.to-active .game-window-positioner .tip-wrapper.normal-tip:not(:has(.item-head,.t_item)):not([data-type="t_item"]) .content {background:#181a1e!important;color:var(--to-ink);}
 
 /* Movement: additive CSS translation only, no reparenting or fake event dispatch. */
-html.to-active .game-window-positioner [data-to-moved] {translate:var(--to-x,0px) calc(var(--to-y,0px) + var(--to-chat-anchor-y,0px))!important;}
+html.to-active .game-window-positioner [data-to-moved] {translate:calc(var(--to-x,0px) + var(--to-chat-anchor-x,0px)) calc(var(--to-y,0px) + var(--to-chat-anchor-y,0px))!important;}
 html.to-active .game-window-positioner [data-to-unclip] {overflow:visible!important;}
 html.to-active.to-hide-inv .game-window-positioner [data-to-panel="inventory"],
 html.to-active.to-hide-inv .game-window-positioner [data-to-panel="equipment"],
@@ -353,11 +355,16 @@ html.to-active .game-window-positioner [data-to-chat-size="viewport"] {
   height:var(--to-chat-h)!important;max-height:none!important;min-height:0!important;
 }
 html.to-active .game-window-positioner [data-to-chat-size="window"]:not([data-to-moved]) {
-  translate:0 var(--to-chat-anchor-y,0px)!important;
+  translate:var(--to-chat-anchor-x,0px) var(--to-chat-anchor-y,0px)!important;
 }
 html.to-active .game-window-positioner [data-to-chat-size="input"]:not([data-to-moved]) {
-  translate:0 var(--to-chat-anchor-y,0px)!important;
+  translate:var(--to-chat-anchor-x,0px) var(--to-chat-anchor-y,0px)!important;
 }
+/* A recreated chat is prepared before it becomes visible. Never force a
+   native hidden chat open: the gate only hides unprepared nodes. */
+html.to-active.to-chat-custom .game-window-positioner :is(.new-chat-window,.chat-input-wrapper):not([data-to-chat-ready]),
+html.to-active.to-chat-custom .game-window-positioner :is(.new-chat-window,.chat-input-wrapper):not([data-to-chat-ready]) * {visibility:hidden!important;}
+html.to-active .game-window-positioner :is(.new-chat-window,.chat-input-wrapper)[data-to-chat-size] {transition:none!important;}
 /* Hidden panels must win over the click-through exceptions. */
 html.to-active.to-hide-inv .game-window-positioner :is([data-to-panel="inventory"],[data-to-panel="equipment"],[data-to-panel="character"],.inventory-grid,.bags-navigation,.bag-slot-wrapper),
 html.to-active.to-hide-inv .game-window-positioner :is([data-to-panel="inventory"],[data-to-panel="equipment"],[data-to-panel="character"],.inventory-grid,.bags-navigation,.bag-slot-wrapper) *,
@@ -368,22 +375,229 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
   left:var(--to-map-x)!important;top:var(--to-map-y)!important;right:auto!important;bottom:auto!important;
   width:var(--to-map-w)!important;height:var(--to-map-h)!important;max-width:none!important;max-height:none!important;
 }
+/* 0.1.3 – complete Obsidian window system. NI selectors taken from the
+   existing Galaxy theme, but no Galaxy textures, engine hooks or HUD geometry. */
+html.to-active {
+  --to-window:linear-gradient(155deg,rgba(37,40,44,var(--to-alpha)),rgba(15,17,20,var(--to-alpha)) 78%);
+  --to-panel:#202327;--to-panel-dark:#17191d;--to-panel-darker:#121418;
+  --to-raised:#292d32;--to-header:linear-gradient(180deg,#33373d,#202328);
+  --to-active-fill:linear-gradient(150deg,#42474f,#2a2e34);
+  --to-accent:#c7cbd0;--to-divider:#3d4147;--to-paper:#1a1d21;
+}
+/* Prepaint the exact known NI tray surfaces; no geometry or deferred markers. */
+html.to-active .game-window-positioner .layer.interface-layer :is(.positioner.top,.positioner.bottom,.positioner.left,.positioner.right) > :is(.bg,.background,.border),
+html.to-active .game-window-positioner .layer.interface-layer :is(.positioner.top,.positioner.bottom,.positioner.left,.positioner.right) > .content > :is(.bg,.background,.border),
+html.to-active .game-window-positioner .layer.interface-layer .main-column > :is(.bg,.background,.border),
+html.to-active .game-window-positioner .layer.interface-layer .main-column > .content > :is(.bg,.background,.border),
+html.to-active .game-window-positioner .positioner.bottom :is(.interface-element-bottom-bar-background,.interface-element-bottom-bar-background-stretch):not(:is(.border-window,.widget-button,.button,.loot-window,.shop-wrapper) *) {
+  background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;
+}
+/* Game windows may be mounted directly under body, not the HUD root. A single
+   translucent frame is used for regular, transparent and compact windows. */
+html.to-active body :is(.border-window,.border-window.transparent,.interface-element-border-window-frame,.battle-controller .graphics .battle-border,.additional-skill-panel .graphics .additional-skill-panel-border,.trade-window,.matchmaking-panel) {
+  background:var(--to-window) border-box!important;border-image:none!important;border-color:transparent!important;
+  border-radius:7px!important;outline:none!important;box-shadow:inset 0 0 0 1px #636970a0,0 6px 21px #000a!important;color:var(--to-ink)!important;
+}
+html.to-active body :is(.border-window,.dialogue-window,.trade-window) :is(.border-image,.interface-element-box-shadow-transparent-window) {
+  background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;outline:none!important;
+}
+html.to-active body .border-window > .content,
+html.to-active body .border-window:not(.transparent) > .content,
+html.to-active .game-window-positioner .border-window:not(.transparent) > .content {
+  background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--to-ink);
+}
+html.to-active body :is(.border-window,.trade-window,.dialogue-window) :is(.header-label-positioner,.header-label,.h_background,.h_content) {
+  border-image:none!important;border-color:transparent!important;
+}
+html.to-active body :is(.border-window .header-label-positioner .header-label,.interface-element-border-window-header-middle,.trade-window header .h_background .middle,.dialogue-window .h_background .middle) {
+  background:var(--to-header) border-box!important;box-shadow:inset 0 0 0 1px #60656c80!important;border-radius:4px!important;border-image:none!important;color:var(--to-ink)!important;
+}
+html.to-active body :is(.border-window .header-label .left-decor,.border-window .header-label .right-decor,.trade-window header .h_background .left,.trade-window header .h_background .right,.dialogue-window .h_background .left,.dialogue-window .h_background .right) {
+  background:none!important;border-image:none!important;box-shadow:none!important;filter:none!important;
+}
+html.to-active body :is(.header-label-positioner .header-label .text,.trade-window header .h_content,.dialogue-window .h_content) {color:#ebedef!important;text-shadow:0 1px 2px #000!important;}
+html.to-active body .border-window .close-button-corner-decor {background:none!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body .border-window .close-button-corner-decor .close-button {
+  background:linear-gradient(45deg,transparent 45%,#d1d5da 45%,#d1d5da 55%,transparent 55%) center/52% 52% no-repeat,linear-gradient(-45deg,transparent 45%,#d1d5da 45%,#d1d5da 55%,transparent 55%) center/52% 52% no-repeat,#25282d!important;
+  border-image:none!important;border-color:transparent!important;box-shadow:inset 0 0 0 1px #5e646b!important;border-radius:4px;filter:none!important;
+}
+html.to-active body .border-window .close-button-corner-decor .close-button:hover {background-color:#60393c!important;box-shadow:inset 0 0 0 1px #ba8587!important;}
+/* Shared NI sprite primitives: preserve border widths, native dimensions and glyphs. */
+html.to-active body :is(.interface-element-background-color-1,.interface-element-background-color-2,.interface-element-middle-1-background,.interface-element-middle-1-background-stretch,.interface-element-middle-2-background,.interface-element-middle-2-background-stretch,.interface-element-wood-box-background,.interface-element-green-box-background,.interface-element-green-box-background-stretch) {
+  background:var(--to-panel-dark) border-box!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;
+}
+html.to-active body :is(.interface-element-background-color-3,.interface-element-background-color-4,.interface-element-middle-3-background,.interface-element-middle-3-background-stretch,.interface-element-middle-4-background) {
+  background:var(--to-panel) border-box!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;
+}
+html.to-active body :is(.interface-element-header-1-background,.interface-element-header-1-background-stretch,.interface-element-header-2-background,.interface-element-header-2-background-stretch,.interface-element-table-header-1-background,.interface-element-table-header-3-background,.interface-element-header-3,.cards-header-wrapper .header-background-graphic) {
+  background:var(--to-header) border-box!important;border-image:none!important;border-color:transparent!important;box-shadow:inset 0 -1px var(--to-divider)!important;color:var(--to-ink)!important;
+}
+html.to-active body :is(.interface-element-bottom-bar-background,.interface-element-bottom-bar-background-stretch):not(:is(.positioner.top,.positioner.bottom) *) {
+  background:var(--to-panel-dark) border-box!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;
+}
+html.to-active body :is(.interface-element-card-background,.interface-element-card-background-stretch,.interface-element-active-card-background,.interface-element-active-card-background-stretch,.interface-element-active-card-border-image,.tabs-nav .card,.cards-header-wrapper .cards-header .card,.card-button-test):not(:is(.loot-window,.loot-filter-window) *) {
+  background:var(--to-button) border-box!important;border-image:none!important;border-color:transparent!important;color:var(--to-ink)!important;box-shadow:inset 0 0 0 1px #4c5158!important;border-radius:4px;
+}
+html.to-active body :is(.tabs-nav .card,.cards-header-wrapper .cards-header .card,.card-button-test):is(.active,.selected,.current,.pressed):not(:is(.loot-window,.loot-filter-window) *),
+html.to-active body :is(.interface-element-active-card-background,.interface-element-active-card-background-stretch,.interface-element-active-card-border-image):not(:is(.loot-window,.loot-filter-window) *) {
+  background:var(--to-active-fill) border-box!important;box-shadow:inset 0 -2px var(--to-accent),inset 0 0 0 1px #727880!important;color:#fff!important;
+}
+html.to-active body :is(.border-window,.trade-window,.shop-wrapper,.matchmaking-panel) :is(.interface-element-vertical-wood,.interface-element-line-1-background) {background:#3a3e44!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.interface-element-grid-border,.interface-element-grid-border-light,.interface-element-table-3,.interface-element-table-td-3-border,.interface-element-table-header-3-border) {border-color:var(--to-divider)!important;outline-color:var(--to-divider)!important;}
+/* Large windows: clan, treasury, skills, settings, ranking, quests, world,
+   mail, auction, deposit, crafting, trade, shop, premium, society and addons. */
+html.to-active body :is(.clan,.settings-window,.skills-window,.left-grouped-list-and-right-description-window,.divide-panel,.trade-window,.auction-window,.depo,.depo-window,.mails-window,.mail-window,.market-window,.shop-wrapper,.craft-window,.barter-window,.premium-panel,.world-window,.tasks-window,.ranking,.stats-and-history,.addons-panel,.gold-shop,.draconite-shop,.window-list-edit) :is(.left-column,.middle-column,.right-column,.clan-info,.card-content,.scroll-pane,.main-column-auction,.table-content,.section-content,.description-wrapper,.window-content,.official-page,.content-paper,.paper-background,.content-background) {
+  background:var(--to-panel-dark)!important;border-image:none!important;border-color:var(--to-divider)!important;
+}
+html.to-active body :is(.clan-treasury-content,.clan-members-content,.clan-list-content,.clan-manage-content,.clan-info-content,.clan-official-page-content,.clan-priv-page-content,.clan-recruit-content,.clan-other-recruit-content,.clan-list-find-content,.shop-wrapper .shop-content,.all-pages .main-wnd,.window-list-edit .con,.mails-window .content-header,.mails-window .footer) {background:var(--to-panel-dark)!important;border-image:none!important;border-color:var(--to-divider)!important;color:var(--to-ink);}
+html.to-active body :is(.border-window,.clan,.settings-window,.skills-window,.trade-window,.auction-window,.depo,.premium-panel,.matchmaking-panel,.shop-wrapper) :is(.background-wrapper,.paper-background,.content-background,.inner-background,.list-background,.table-background,.frame-bg,.wrapper-bg,.description-wrapper,.announcement-wrapper) {background:var(--to-panel-dark)!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.clan,.settings-window,.skills-window,.divide-panel,.premium-panel,.auction-window,.mails-window,.trade-window,.depo,.matchmaking-panel,.world-window,.tasks-window,.ranking,.addons-panel) :is(.header-background,.header-wrapper,.content-header,.table-header,.list-label-wrapper,.list-label,.points-header-wrapper,.skills-points-wrapper,.sub-header,.group-name,.section-name,.left-column-header,.normal-tr > th) {
+  background:var(--to-header)!important;border-image:none!important;border-color:var(--to-divider)!important;box-shadow:none!important;color:var(--to-ink)!important;
+}
+html.to-active body :is(.clan,.settings-window,.skills-window,.divide-panel,.cards-header-wrapper,.list-label-wrapper,.points-header-wrapper,.skills-points-wrapper) :is([class*="header-left"],[class*="header-right"],[class*="header-middle"],[class*="header_left"],[class*="header_right"],[class*="header_middle"]) {background:var(--to-header)!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.clan,.settings-window,.skills-window,.divide-panel,.auction-window,.depo,.mails-window,.premium-panel,.world-window,.tasks-window,.matchmaking-panel,.ranking,.addons-panel,.trade-window,.shop-wrapper,.border-window .c-table) :is(.normal-tr > div,.thin-tr > div,.list-row,.option-row,.row,.option,.drop-down-menu-item,.left-column-list-item,.one-item-on-divide-list,.offer-item,.one-mail-wraper,.auction-search-item,.one-addon-on-list,.one-build,.one-handheld-build):not(:is(.item,.slot,.eq-slot,.loot-item-wrapper,.team-member,.party-member,.party__member) *) {
+  background:var(--to-panel)!important;border-color:var(--to-divider)!important;box-shadow:none!important;
+}
+html.to-active body :is(.clan,.settings-window,.skills-window,.divide-panel,.auction-window,.depo,.mails-window,.premium-panel,.world-window,.tasks-window,.matchmaking-panel,.ranking,.addons-panel,.trade-window,.shop-wrapper,.border-window .c-table) :is(.normal-tr:nth-child(even)>div,.thin-tr:nth-child(even)>div,.list-row:nth-child(even),.option-row:nth-child(even),.row:nth-child(even)) {background:#24272c!important;}
+html.to-active body :is(.clan,.settings-window,.skills-window,.divide-panel,.auction-window,.depo,.mails-window,.premium-panel,.world-window,.tasks-window,.matchmaking-panel,.ranking,.addons-panel,.trade-window,.shop-wrapper,.border-window .c-table) :is(.normal-tr > div,.thin-tr > div,.list-row,.option-row,.row,.option,.drop-down-menu-item,.left-column-list-item,.one-item-on-divide-list,.offer-item,.one-mail-wraper,.auction-search-item,.one-addon-on-list,.one-build,.one-handheld-build):is(.selected,.active,.current,.chosen,.is-active,.is-selected,.ui-selected,[aria-selected="true"],[data-selected="true"]):not(.disable,.disabled) {
+  background:var(--to-active-fill)!important;box-shadow:inset 3px 0 var(--to-accent)!important;color:#f0f1f3!important;
+}
+html.to-active body :is(.settings-window,.left-grouped-list-and-right-description-window) .left-column :is(.label,.left-column-list-label,.group-name,.category,.section-name):has(.main-header,.list-label-wrapper,.left-column-list-label) {background:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.settings-window,.left-grouped-list-and-right-description-window) .left-column :is(.label,.left-column-list-label) {background:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.c-table table th,th,.hunting-statistics-table-header th) {background:var(--to-header)!important;border-color:var(--to-divider)!important;color:var(--to-ink);}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(td,.c-table table td) {border-color:var(--to-divider)!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.hover-td:hover,.hover-tr:hover,.hover-tr:hover td,.menu-item:hover,.list-row:hover) {background-color:#343941!important;}
+/* Uniform inputs / search, keep native search and clear glyphs. */
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.chat-input-wrapper) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=button]):not([type=submit]),textarea,select,.magic-input-wrapper,.search-component .default) {
+  background:#101216!important;color:#e9ebed!important;border-image:none!important;border-color:#575c64!important;box-shadow:inset 0 0 0 1px #41454c!important;caret-color:#e8ebee;accent-color:#adb4bd;
+}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.chat-input-wrapper) :is(input,textarea,select)::placeholder {color:#a7adb5!important;opacity:1;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.chat-input-wrapper) :is(input,textarea,select):focus,
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.chat-input-wrapper) :is(.magic-input-wrapper,.search-component):focus-within {border-color:#a1a7b0!important;box-shadow:inset 0 0 0 1px #a1a7b0!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.search-component,.search-wrapper,.search-input-wrapper,.input-wrapper):not(input) {background-color:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(input[type=checkbox],input[type=radio],input[type=range]) {accent-color:#b3b8c0;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.checkbox-custom [type=checkbox]+label::before,.radio-custom [type=radio]+label::before,.check-box) {border-color:#686f78!important;}
+/* Text buttons use the same material; icon-only buttons retain their native
+   image. Loot decisions are intentionally excluded from recolouring. */
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.popup-menu) :is(.button,.btn-min,.widget-button,button,[role="button"]):not(:is(.loot-window,.loot-filter-window) *):not(.transparent,.disable,.disabled) {
+  color:var(--to-ink)!important;border-image:none!important;border-color:#52575e!important;box-shadow:inset 0 0 0 1px #50555d!important;border-radius:4px;
+}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.popup-menu) :is(button:not(:empty),.button:has(.text,.label,.button-label,.icon),.button:not(:empty):not(:has(img,canvas,svg,.item)),.widget-button:has(>.icon),.card-button-test):not(:is(.loot-window,.loot-filter-window) *):not(.transparent) {
+  background:var(--to-button)!important;
+}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.popup-menu) :is(.button,.btn-min,.widget-button,button,[role="button"]):not(:is(.loot-window,.loot-filter-window) *):not(.disabled,.disable):hover {box-shadow:inset 0 0 0 1px #b8bdc4,0 2px 6px #0006!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.popup-menu) :is(.button,.btn-min,.widget-button,button,[role="button"]):is(.active,.selected,.pressed,.chosen,.checked,[aria-pressed="true"],[aria-selected="true"],[data-selected="true"]):not(:is(.loot-window,.loot-filter-window) *):not(.disabled,.disable) {box-shadow:inset 0 0 0 2px #b4bac2,inset 0 -2px #a8aeb6!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.button,.widget-button).green:not(:is(.loot-window,.loot-filter-window) *) {box-shadow:inset 0 -2px #7cb296,inset 0 0 0 1px #535a58!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.button,.widget-button).red:not(:is(.loot-window,.loot-filter-window) *) {box-shadow:inset 0 -2px #c38989,inset 0 0 0 1px #635254!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.button,.widget-button).green:is(.active,.pressed,.selected):not(:is(.loot-window,.loot-filter-window) *) {box-shadow:inset 0 0 0 2px #9dd5b7!important;}
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.button,.widget-button).red:is(.active,.pressed,.selected):not(:is(.loot-window,.loot-filter-window) *) {box-shadow:inset 0 0 0 2px #e5a1a1!important;}
+/* Clan treasury, outfit stage, statistics, skills and currency boxes. */
+html.to-active body .clan :is(.clan-name,.clan-name .name,.atribute-name,.clan-find-header-0,.clan-find-header-1,.clan-find-header-2,.clan-recruit-header-0,.clan-recruit-header-1,.clan-recruit-header-2) {color:var(--to-ink)!important;}
+html.to-active body .clan :is(.clan-manage-content .label-box,.clan-treasury-content .table-wrapper,.clan-treasury-content .payments-bar-wrapper,.clan-treasury-content .manage-money-wrapper) {background:var(--to-panel-dark)!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body .clan .to-outfit-stage {background:radial-gradient(ellipse at 50% 34%,#454a51 0%,#202328 48%,#15171a 82%)!important;border-image:none!important;border-color:#41464d!important;box-shadow:inset 0 0 0 1px #484d55!important;}
+html.to-active body .clan .to-outfit-stage :is(.background-wrapper,.paper-background,.content-background,.inner-background) {background:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body :is(.extended-stats .scroll-pane h3,.extended-stats .scroll-pane .stat-group h4,.skills-window .list-label .label,.cost-component .amount,.depo .available-slots) {color:var(--to-accent)!important;}
+html.to-active body :is(.skill .icon-background,.skill .val-background) {background:var(--to-panel)!important;border-color:var(--to-divider)!important;box-shadow:inset 0 0 0 1px #4b5057!important;}
+html.to-active body .skill.chosen .icon-background {box-shadow:inset 0 0 0 2px var(--to-accent)!important;}
+html.to-active body :is(.trade-window,.depo,.depo-window,.barter-window,.shop-wrapper) :is(.gold-left,.gold-right,.credits-left,.credits-right,.hero-credits,.other-credits,.price-wrapper,.price,.hero-prize,.other-prize,.sell,.buy,.show,.watch) {background-color:var(--to-panel-darker)!important;border-color:var(--to-divider)!important;border-image:none!important;}
+/* Otchłań: individual native tiles on a single quiet surface. */
+html.to-active body .matchmaking-panel.matchmaking-panel :is(.all-pages,.main-wnd,.matchmaking-menu,.matchmaking-menu-content,.content,.section,.scroll-pane,.scroll-wrapper,.background-wrapper,.paper-background,.content-background,.border-image) {background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body .matchmaking-panel .matchmaking-tile.matchmaking-tile {background:radial-gradient(ellipse at 50% 28%,#4c515a80,transparent 72%),linear-gradient(145deg,#2c3036,#17191e) border-box!important;border-color:transparent!important;border-image:none!important;box-shadow:inset 0 0 0 1px #5b6169,0 3px 9px #0007!important;border-radius:6px;color:var(--to-ink)!important;}
+html.to-active body .matchmaking-panel .matchmaking-tile:hover {background:radial-gradient(ellipse at 50% 28%,#72798280,transparent 72%),linear-gradient(145deg,#393e45,#202328)!important;box-shadow:inset 0 0 0 1px #a0a6af,0 3px 9px #0007!important;}
+html.to-active body .matchmaking-panel .matchmaking-tile :is(.matchmaking-tile-header-wrapper,.matchmaking-tile-header,.label,.title,.text) {background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body .matchmaking-panel .warning-points {background:linear-gradient(#473e37,#28231f)!important;border-image:none!important;border-color:#74604d!important;box-shadow:inset 0 0 0 1px #8c765f!important;color:#f1dec6!important;}
+html.to-active body :is(.matchmaking-progress-stage,.matchmaking-summary) :is(.result-panel,.price-info,.bar-and-item-side .measure,.summary-content,.wood-bar) {background:var(--to-panel)!important;border-image:none!important;border-color:var(--to-divider)!important;}
+/* Modal/compact widgets: no nested opaque panels or original cream paper.
+   Class names are assigned from native window headings before the next paint. */
+html.to-active body :is(.border-window.to-compact,.border-window.transparent,.interface-element-border-window-frame.to-compact,.border-window.to-simple-dialog,.border-window.mAlert) {
+  background:var(--to-window) border-box!important;border-image:none!important;border-color:transparent!important;box-shadow:inset 0 0 0 1px #656a728c,0 5px 16px #0009!important;
+}
+html.to-active body :is(.to-compact,.to-simple-dialog,.border-window.transparent,.border-window.mAlert) :is(.border-image,.interface-element-box-shadow-transparent-window,.content > .wrapper,.content > .container,.content > .section,.content > .content,.background-wrapper,.paper-background,.paper-1,.paper-2,.content-background,.inner-background,.window-content,.inner-content,.interface-element-middle-1-background,.interface-element-middle-1-background-stretch,.interface-element-middle-2-background,.interface-element-middle-2-background-stretch,.interface-element-middle-3-background,.interface-element-middle-3-background-stretch,.interface-element-middle-4-background,.interface-element-background-color-1,.interface-element-background-color-2,.interface-element-background-color-3,.interface-element-background-color-4,.interface-element-wood-box-background,.interface-element-green-box-background,.interface-element-green-box-background-stretch):not(:is(.item,.slot,.eq-slot,.button,.widget-button,.icon,.search-component,.mini-map,.map,.handheld-map) *) {
+  background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;
+}
+html.to-active body :is(.to-compact,.border-window.transparent) :is(.scroll-wrapper,.scroll-pane,.party__wrapper,.list-wrapper,.characters-list,.relog-list,.details-wrapper,.items-content) {background:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body :is(.to-simple-dialog,.border-window.mAlert) > .content {background:transparent!important;color:var(--to-ink)!important;}
+html.to-active body :is(.to-simple-dialog,.border-window.mAlert) .content > :is(div,section):not(:is(button,.button,.widget-button,.icon,.item,.close-button,.header-label-positioner)) {background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;outline:none!important;}
+html.to-active body :is(.to-simple-dialog,.border-window.mAlert) .content :is(.message,.text,.description,.dialog-text,.message-text,.message-content) {color:var(--to-ink)!important;text-shadow:none!important;}
+/* Footer ornaments only: no inner rectangular border, no change to position. */
+html.to-active body :is(.border-window,.settings-window,.skills-window,.world-window,.premium-panel,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.matchmaking-panel,.loot-window,.shop-wrapper,.mails-window) :is(.bottom-bar,.bottom-bar-wrapper,.bottom-row-panel,.bottom-part,.premium-bottom-panel,.premium-footer,.ranking-bottom-panel,.matchmaking-menu-bottom-panel,.auction-bottom-panel,.payments-bar-wrapper,.manage-money-wrapper) {border-color:transparent!important;border-image:none!important;box-shadow:none!important;outline:none!important;}
+html.to-active body :is(.border-window,.settings-window,.skills-window,.world-window,.premium-panel,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.matchmaking-panel,.loot-window,.shop-wrapper,.mails-window) :is(.interface-element-bottom-bar-background,.interface-element-bottom-bar-background-stretch),
+html.to-active body :is(.border-window,.settings-window,.skills-window,.world-window,.premium-panel,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.matchmaking-panel,.loot-window,.shop-wrapper,.mails-window) :is(.interface-element-bottom-bar-background,.interface-element-bottom-bar-background-stretch)::before,
+html.to-active body :is(.border-window,.settings-window,.skills-window,.world-window,.premium-panel,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.matchmaking-panel,.loot-window,.shop-wrapper,.mails-window) :is(.interface-element-bottom-bar-background,.interface-element-bottom-bar-background-stretch)::after {background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;}
+html.to-active body .to-console :is(.interface-element-vertical-wood,.border,.interface-element-line-1-background):empty {background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body .shop-wrapper .shop-background :is(.paper-1,.paper-2) {background:var(--to-panel-dark)!important;border-image:none!important;}
+html.to-active body .shop-wrapper .shop-content .shop-items.scrollable .scroll-pane {background:linear-gradient(to right,#46484b60 1px,transparent 1px),linear-gradient(to bottom,#46484b60 1px,transparent 1px),#111316!important;background-size:33px 33px!important;}
+html.to-active body .loot-window .loot-item-wrapper {background:var(--to-panel)!important;border-color:var(--to-divider)!important;box-shadow:none!important;}
+html.to-active body .loot-window :is(.bottom-wrapper,.bottom-bar-wrapper,.bottom-bar) {background:transparent!important;border-image:none!important;box-shadow:none!important;}
+/* Tips: darken content without replacing rarity borders, labels or icon art. */
+html.to-active body :is(.tip-wrapper,.t_item) .content {background:linear-gradient(145deg,#26292d,#14161a 75%)!important;color:var(--to-ink);}
+html.to-active body :is(.tip-wrapper,.t_item) .item-head {background:var(--to-header)!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.tip-wrapper,.t_item) :is(.item-tip-section,hr) {border-color:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body :is(.tip-wrapper,.t_item) hr {background:none!important;}
+html.to-active body :is(.tip-wrapper,.t_item) :is(.item-tip-section,.item-head) :is([style*="color: white"],[style*="color: rgb(255, 255, 255)"],[color="white"],[color="#ffffff" i],[color="#fff" i]) {color:#e0e2e5!important;}
+html.to-active body :is(.tip-wrapper,.t_item) :is(.item-tip-section,.item-head) :is([style*="color: gray"],[style*="color: grey"],[style*="color: rgb(128, 128, 128)"],[color="gray"],[color="grey"]) {color:#a9afb6!important;}
+/* Dialogue, dropdowns, native context menus and chat composer submenus. */
+html.to-active body :is(.dialogue-window .content,.dialogue-window .npc-dialogue-wrapper,.popup-menu,.dropdown-menu .menu-wrapper .wrapper .bck-wrapper,.chat-input-wrapper .control-wrapper .chat-config-wrapper,.chat-input-wrapper .control-wrapper .menu-card .card-list,.myAutoComplete) {background:var(--to-panel-dark)!important;border-image:none!important;border-color:var(--to-divider)!important;color:var(--to-ink);}
+html.to-active body :is(.popup-menu .menu-item,.dropdown-menu .option,.chat-input-wrapper .control-wrapper .menu-card .card-list .input-channel-item,.dialogue-window-answer.answer):hover {background-color:#363b42!important;}
+html.to-active body .chat-input-wrapper .control-wrapper .menu-card .card-list .input-channel-item:is(.active,.selected) {background:var(--to-active-fill)!important;box-shadow:inset 2px 0 var(--to-accent)!important;}
+html.to-active body .scroll-wrapper .scrollbar-wrapper .track {background:#121418!important;box-shadow:inset 0 0 0 1px #383d43!important;border-radius:5px;}
+html.to-active body .scroll-wrapper .scrollbar-wrapper .track .handle {background:linear-gradient(90deg,#666c74,#3e4248)!important;box-shadow:inset 0 0 0 1px #777e86!important;border-radius:5px;}
+
+/* Win over the older HUD-scoped frame styles while preserving dimensions. */
+html.to-active .game-window-positioner .border-window:not(.transparent),
+html.to-active .game-window-positioner .border-window.transparent {background:var(--to-window) border-box!important;}
+html.to-active .game-window-positioner .border-window .header-label-positioner .header-label {background:var(--to-header) border-box!important;border-image:none!important;box-shadow:inset 0 0 0 1px #60656c80!important;}
+html.to-active .game-window-positioner .border-window .header-label :is(.left-decor,.right-decor) {background:none!important;filter:none!important;box-shadow:none!important;border-image:none!important;}
+html.to-active body .border-window.to-simple-dialog :is(.content,.border-image,.interface-element-border-window-frame) {background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body .border-window.to-simple-dialog .content :is(.background,.background-wrapper,.paper-background,.content-background,.inner-background):not(:is(button,.button,.widget-button,.icon,.item) *) {background:transparent!important;box-shadow:none!important;border-image:none!important;border-color:transparent!important;}
+
+/* All floating button clusters are painted from their first native frame. */
+html.to-active .game-window-positioner :is(.positioner.top,.positioner.bottom,.main-buttons-container,.top-buttons,.right-buttons,.left-buttons) :is(.widget-button,.button):not(.transparent):not(:is(.loot-window,.loot-filter-window,.border-window) *) {border-image:none!important;border-color:transparent!important;box-shadow:inset 0 0 0 1px #505359aa,0 2px 6px #0006!important;border-radius:6px;}
+html.to-active .game-window-positioner :is(.positioner.top,.positioner.bottom,.main-buttons-container,.top-buttons,.right-buttons,.left-buttons) :is(.widget-button,.button):is(.active,.selected,.pressed,.window-is-open):not(.transparent):not(:is(.loot-window,.loot-filter-window,.border-window) *) {box-shadow:inset 0 0 0 1px #a5a9af,inset 0 -2px #c5c8cd!important;}
+html.to-active .game-window-positioner .layer.interface-layer :is(.positioner.top,.positioner.bottom) .bg:not(:is(.hud-container,.widget-button,.button,.border-window,.loot-window,.item,.usable-slot,.skill-usable-slot,.mini-map) *) {background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active .game-window-positioner .layer.interface-layer :is(.positioner.top,.positioner.bottom) .bg:not(:is(.hud-container,.widget-button,.button,.border-window,.loot-window,.item,.usable-slot,.skill-usable-slot,.mini-map) *)::before,
+html.to-active .game-window-positioner .layer.interface-layer :is(.positioner.top,.positioner.bottom) .bg:not(:is(.hud-container,.widget-button,.button,.border-window,.loot-window,.item,.usable-slot,.skill-usable-slot,.mini-map) *)::after {background:none!important;box-shadow:none!important;border-image:none!important;}
+
+html.to-active body .border-window > :is(.interface-element-border-window-frame,.border-image),
+html.to-active body .border-window .border-image .interface-element-border-window-frame {background:transparent!important;box-shadow:none!important;border-image:none!important;border-color:transparent!important;}
+html.to-active body :is(.to-compact,.border-window.transparent) :is(.background,.panel-background,.window-background,.background-image,.interface-element-border-window-frame):not(:is(.item,.slot,.eq-slot,.button,.widget-button,.icon,.search-component,.mini-map,.map,.handheld-map,.header-label,.header-label-positioner,.party-member,.party__member) *) {background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+html.to-active body :is(.one-clan-quest,.one-addon-on-list,.one-build,.one-handheld-build,.wanted-player,.wanted-mini .wanted-mini-player,.players-online__item,.server-parameters__item,.location-parameters__item,.buy-offers__item,.quest-box .info-wrapper,.trade-window .hero-show-item,.trade-window .other-watch-item,.outfit-selector-header .header-wrapper,.world-window__info,.shop-wrapper .shop-content .for-you-plug-disabled,.shop-wrapper .shop-content .for-you-txt,.shop-wrapper .shop-content .items-grid .label,.enhance__label,.extraction__label,.salvage__label,.ie-grid__label,.skill .label-background) {background-color:var(--to-panel)!important;border-color:var(--to-divider)!important;border-image:none!important;}
+html.to-active body :is(.one-addon-on-list,.one-build,.one-handheld-build,.wanted-player,.players-online__item):hover {background-color:#30343a!important;}
+html.to-active body :is(.one-build,.one-handheld-build,.one-item-on-divide-list).active {box-shadow:inset 2px 0 var(--to-accent)!important;background-color:#343941!important;}
+html.to-active body :is(.to-console,.console-window) :is(.left-decor,.right-decor,.left-border,.right-border,.border-left,.border-right,.left-cap,.right-cap):not(:is(.header-label,.header-label-positioner,.button,.widget-button,.scrollbar-wrapper) *) {background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;}
+html.to-active body .shop-wrapper.shop-wrapper .shop-background :is(.paper-1,.paper-2) {background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
+html.to-active body .shop-wrapper.shop-wrapper :is(.bottom-bar-wrapper,.bottom-bar,.shop-footer,.shop-bottom-panel,.bottom-row-panel) {background:transparent!important;border-color:transparent!important;box-shadow:none!important;}
+
 `;
 
+  function rootState() {
+    const html=document.documentElement;if(!html)return false;
+    const on=!!cfg.enabled&&!html.classList.contains('tg-v2');
+    const flags=[['to-active',on],['to-hide-inv',on&&cfg.hideInventory],['to-hide-chat',on&&cfg.hideChat],['to-chat-custom',on&&!!(cfg.chatSize||cfg.offsets.chat)]];
+    for(const [name,value] of flags)if(html.classList.contains(name)!==value)html.classList.toggle(name,value);
+    const alpha=String(cfg.opacity/100);
+    if(html.style.getPropertyValue('--to-alpha')!==alpha)html.style.setProperty('--to-alpha',alpha);
+    return on;
+  }
   function boot() {
-    if (document.getElementById(STYLE_ID)) return;
+    if(booted||!document.documentElement)return;
+    if(document.getElementById(STYLE_ID))return;
+    booted=true;
+    // Inject at document-start, before Margonem creates its first HUD frame.
     const style=document.createElement('style');style.id=STYLE_ID;style.textContent=css;
     (document.head||document.documentElement).append(style);
+    rootState();
     // Bootstrap and handle game-root replacement; no observer on chat text or attributes.
     const tree=new MutationObserver(records=>{
+      if(document.documentElement.classList.contains('to-active')&&(game||document.querySelector(GAME)))styleWindowChanges(records);
       if (!game?.isConnected || !gameCanvas?.isConnected) {
         const found=findGame();if(found!==game) bindGame(found);else if(found){if(mapState)rollbackMap('Odtwarzanie pełnej mapy…',false);gameCanvas=found.querySelector('#GAME_CANVAS');scheduleFullMap();queueLayout();}
       } else if (records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&n.matches?.(GAME)))) {
         const found=findGame();if(found!==game)bindGame(found);
       }
     });
-    tree.observe(document.body||document.documentElement,{childList:true,subtree:true});
-    const conflict=new MutationObserver(()=>{if(game) applyState();});
+    tree.observe(document.documentElement,{childList:true,subtree:true});
+    const conflict=new MutationObserver(()=>applyState());
     conflict.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     window.addEventListener('resize',onResize,{passive:true});
     window.addEventListener('pageshow',()=>{if(game){queueLayout();if(!mapState)scheduleFullMap();}});
@@ -393,10 +607,66 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
       GM_registerMenuCommand('Obsidian – przywróć układ',resetLayout);
     } catch (_) {}
     bindGame(findGame());
+    if(document.documentElement.classList.contains('to-active'))styleExistingWindows();
   }
   function findGame() {
     const canvas=document.getElementById('GAME_CANVAS');
     return canvas?.closest(GAME)||null;
+  }
+  const WINDOW_ROOT='.border-window,.interface-element-border-window-frame';
+  const WINDOW_TITLE='.header-label-positioner,.header-label';
+  const COMPACT_TITLES=/^(Okno przelogowywania|Ekwipunek postaci|Grupa|Gracze na mapie|Sortownik|Podgląd|Szczegóły|Podręczna mapa|Minutnik|Wykrywanie na mapie|Poszukiwani gracze|Obserwowane zadania|Zagadka|Profil|Konsola)(?:\s|$)/i;
+  const DIALOG_TITLES=/^(Wiadomość|Wylogowywanie|Przelogowywanie|Potwierdzenie|Uwaga|Komunikat)(?:\s|$)/i;
+  const LARGE_WINDOWS='.settings-window,.clan,.skills-window,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.shop-wrapper,.craft-window,.mail-window,.mails-window,.premium-panel,.matchmaking-panel,.world-window,.tasks-window';
+  function windowOwner(n){return n.closest('.border-window')||n.closest('.interface-element-border-window-frame');}
+  function styleWindow(win){
+    if(!win?.isConnected||win.closest('.tip-layer,.sticky-tips-layer'))return;
+    if(!win.matches('.border-window')&&win.closest('.border-window'))return;
+    const header=win.querySelector(WINDOW_TITLE),title=(header?.querySelector('.text')?.textContent||header?.textContent||'').trim().replace(/\s+/g,' ');
+    const dialog=DIALOG_TITLES.test(title)||win.matches('.mAlert');
+    const large=win.matches(LARGE_WINDOWS)||!!win.querySelector(LARGE_WINDOWS);
+    let compact=!dialog&&!large&&COMPACT_TITLES.test(title);
+    if(!dialog&&!large&&!compact&&title){const r=win.getBoundingClientRect();compact=r.width>=130&&r.width<=440&&r.height>=65&&r.height<=440;}
+    for(const [cls,on] of [['to-simple-dialog',dialog],['to-compact',compact],['to-console',/^Konsola(?:\s|$)/i.test(title)]])if(win.classList.contains(cls)!==on)win.classList.toggle(cls,on);
+  }
+  function styleClanOutfit(pane){
+    // Use the same native title/status anchors as Galaxy, but paint a neutral
+    // background only; do not alter costume images, player sprites or labels.
+    for(const n of pane.querySelectorAll('.outfit-card'))n.classList.add('to-outfit-stage');
+    for(const el of pane.querySelectorAll('div,span,label')){
+      if(el.childElementCount||!/^(Dostępny|Niedostępny|Załóż|Zdejmij)$/i.test(el.textContent.trim()))continue;
+      for(let card=el.parentElement;card&&card!==pane;card=card.parentElement){
+        const r=card.getBoundingClientRect(),t=card.textContent;
+        if(r.width>=100&&r.width<=330&&r.height>=155&&/Załóż|Zdejmij/i.test(t)&&/Dostępny|Niedostępny/i.test(t)){card.classList.add('to-outfit-stage');break;}
+      }
+    }
+  }
+  function styleExistingWindows(){
+    for(const win of document.querySelectorAll(WINDOW_ROOT))styleWindow(win);
+    for(const pane of document.querySelectorAll('.clan-treasury-content'))styleClanOutfit(pane);
+  }
+  function styleWindowChanges(records){
+    const windows=new Set(),clans=new Set();
+    for(const r of records){
+      const target=r.target.nodeType===1?r.target:r.target.parentElement;
+      if(!target)continue;
+      if(target.closest(WINDOW_TITLE)){const win=windowOwner(target);if(win)windows.add(win);}
+      // New clan treasury markup, never re-evaluate ordinary amount changes.
+      if(target.closest('.clan-treasury-content')&&[...r.addedNodes].some(n=>n.nodeType===1))clans.add(target.closest('.clan-treasury-content'));
+      if(target.closest('.new-chat-window,.inventory-grid,.tip-layer,.sticky-tips-layer,.loot-item-wrapper'))continue;
+      for(const n of r.addedNodes){
+        if(n.nodeType!==1)continue;
+        if(n.matches(WINDOW_ROOT)){windows.add(n);}
+        if(n.matches(WINDOW_TITLE)){const win=windowOwner(n);if(win)windows.add(win);}
+        if(n.matches('.clan-treasury-content'))clans.add(n);
+        if(!n.childElementCount)continue;
+        for(const win of n.querySelectorAll(WINDOW_ROOT))windows.add(win);
+        for(const header of n.querySelectorAll(WINDOW_TITLE)){const win=windowOwner(header);if(win)windows.add(win);}
+        for(const pane of n.querySelectorAll('.clan-treasury-content'))clans.add(pane);
+      }
+    }
+    for(const win of windows)styleWindow(win);
+    for(const pane of clans)if(pane.isConnected)styleClanOutfit(pane);
   }
   function owns(node) {return node instanceof Element&&game?.contains(node)&&!node.closest(NOT_HUD);}
   function bindGame(next) {
@@ -404,7 +674,7 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     rollbackMap('Natywny rozmiar mapy',false);
     cancelDrag();cancelChatResize(); observer?.disconnect();sizeObserver?.disconnect();
     clearGroups();host?.remove();host=shadow=controls=handleLayer=resizeHandle=null;game=next;gameCanvas=game?.querySelector('#GAME_CANVAS')||null;
-    active=false; document.documentElement.classList.remove('to-active','to-hide-inv','to-hide-chat');
+    active=false;rootState();
     if (!game)return;
     makeControls();
     observer=new MutationObserver(records=>{
@@ -413,6 +683,8 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
       // item counters, tooltip text and class flips never trigger geometry scans.
       for(const r of records) for(const n of [...r.addedNodes,...r.removedNodes]){
         if(n.nodeType!==1)continue;
+        if(n.matches('.new-chat-window,.chat-input-wrapper')||n.querySelector?.('.new-chat-window,.chat-input-wrapper')){chatRefresh=true;queueLayout();return;}
+        if(r.target.closest?.('.new-chat-window')&&n.matches('.scroll-wrapper,.chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper')){chatRefresh=true;queueLayout();return;}
         if(r.target.closest?.('[data-to-panel="inventory"]')&&n.matches('.bag-slot-wrapper,.item,.inventory-grid-bg,.bags-navigation-bg'))continue;
         if(n.matches(GROUP_SELECTOR)||n.matches('.positioner,.main-column,.chat-layer')||
            (!r.target.closest?.(GROUP_SELECTOR+',.tip-layer,.loot-window')&&n.querySelector(GROUP_SELECTOR))){
@@ -425,21 +697,12 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     applyState();
   }
   function applyState() {
-    if(!game)return;
-    const html=document.documentElement;
-    const conflict=html.classList.contains('tg-v2');
-    const on=!!cfg.enabled&&!conflict;
+    const on=rootState();if(!game)return;
     if(active!==on) {
       active=on;
       if(!active){cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
-      else {queueLayout();scheduleFullMap();}
+      else {queueLayout();scheduleFullMap();styleExistingWindows();}
     }
-    // Avoid class writes when unchanged, including our own conflict observer.
-    for(const [name,on] of [['to-active',active],['to-hide-inv',active&&cfg.hideInventory],['to-hide-chat',active&&cfg.hideChat]]){
-      if(html.classList.contains(name)!==on)html.classList.toggle(name,on);
-    }
-    const alpha=String(cfg.opacity/100);
-    if(html.style.getPropertyValue('--to-alpha')!==alpha)html.style.setProperty('--to-alpha',alpha);
     if(host)host.hidden=!active&&!cfg.showLauncher&&!menuOpen;
     renderMenu();
   }
@@ -452,7 +715,10 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');
   }
   function clearGroups() {
-    clearChatSize();if(resizeHandle)resizeHandle.hidden=true;
+    chatStyleObserver?.disconnect();chatStyleObserver=null;chatInline.clear();
+    clearChatSize();chatLayout=null;chatRefresh=false;
+    game?.querySelectorAll('[data-to-chat-ready]').forEach(n=>n.removeAttribute('data-to-chat-ready'));
+    if(resizeHandle)resizeHandle.hidden=true;
     for(const list of groups.values())for(const n of list)clearNode(n);
     groups.clear();
     game?.querySelectorAll('[data-to-unclip],[data-to-decor],[data-to-pass]').forEach(n=>{
@@ -461,15 +727,15 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     sizeObserver?.disconnect();syncLayout.observed=false;
     handleLayer?.replaceChildren();
   }
-  function visible(n) {
+  function rendered(n) {
     if(!n.isConnected||!n.getClientRects().length)return false;
-    const r=n.getBoundingClientRect(),s=getComputedStyle(n);
-    return r.width>5&&r.height>5&&s.display!=='none'&&s.visibility!=='hidden';
+    const r=n.getBoundingClientRect();return r.width>5&&r.height>5&&getComputedStyle(n).display!=='none';
   }
-  function bounds(nodes) {
+  function visible(n) {return rendered(n)&&getComputedStyle(n).visibility!=='hidden';}
+  function bounds(nodes,allowHidden=false) {
     const measured=[];
     for(const n of nodes){
-      if(!visible(n)){
+      if(!(allowHidden?rendered(n):visible(n))){
         if(n.matches(INVENTORY)&&getComputedStyle(n).display!=='none'&&getComputedStyle(n).visibility!=='hidden')measured.push(...[...n.querySelectorAll('.inventory-grid,.inventory-grid-bg,.bags-navigation,.bags-navigation-bg,.bag-slot-wrapper,.item')].filter(visible));
         continue;
       }
@@ -564,12 +830,13 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     }
     return selected.filter(n=>!selected.some(m=>m!==n&&m.contains(n)));
   }
-  function clearChatSize(){
+  function clearChatSize(keepHidden=false){
     for(const n of sizedChatNodes){
+      if(keepHidden&&n.isConnected&&!rendered(n))continue;
       n.removeAttribute('data-to-chat-size');
-      for(const key of ['--to-chat-w','--to-chat-h','--to-chat-anchor-y'])n.style.removeProperty(key);
+      for(const key of ['--to-chat-w','--to-chat-h','--to-chat-anchor-x','--to-chat-anchor-y'])n.style.removeProperty(key);
+      sizedChatNodes.delete(n);
     }
-    sizedChatNodes.clear();
   }
   function markChat(n,kind,w,h){
     const scale=scaleOf(n);if(!scale)return;
@@ -581,35 +848,93 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     return {width:Math.round(Math.min(Math.max(180,w),Math.max(80,g.right-g.left-16))),
       height:Math.round(Math.min(Math.max(110,h),Math.max(60,g.bottom-g.top-84)))};
   }
+  function setChatAnchor(n,target){
+    const sc=scaleOf(n);if(!sc)return;
+    const r=n.getBoundingClientRect();
+    const x=(parseFloat(n.style.getPropertyValue('--to-chat-anchor-x'))||0)+(target.left-r.left)/sc.x;
+    const y=(parseFloat(n.style.getPropertyValue('--to-chat-anchor-y'))||0)+(target.bottom-r.bottom)/sc.y;
+    n.style.setProperty('--to-chat-anchor-x',x+'px');n.style.setProperty('--to-chat-anchor-y',y+'px');
+  }
+  const CHAT_INPUT='.chat-input-wrapper';
+  function chatInputs(pane,nodes){return [...new Set([...nodes.filter(n=>n.matches(CHAT_INPUT)),...pane.querySelectorAll(CHAT_INPUT)])];}
   function applyChatSize(nodes){
     if(!cfg.chatSize)return;
-    const pane=nodes.find(n=>n.matches('.new-chat-window')&&visible(n));
+    const pane=nodes.find(n=>n.matches('.new-chat-window')&&rendered(n));
     if(!pane)return;
     const r=pane.getBoundingClientRect(),size=chatLimits(cfg.chatSize.width,cfg.chatSize.height,screenBox());
     const dx=size.width-r.width,dy=size.height-r.height;
-    // Capture only substantial native scroll viewports, never message rows.
     const viewports=[...pane.querySelectorAll('.scroll-wrapper,.chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper')].filter(n=>{
-      const a=n.getBoundingClientRect();return visible(n)&&a.height>r.height*.45&&a.width>r.width*.55&&a.height<=r.height+3;
+      const a=n.getBoundingClientRect();return rendered(n)&&a.height>r.height*.45&&a.width>r.width*.55&&a.height<=r.height+3;
     }).map(n=>({n,r:n.getBoundingClientRect()}));
-    const inputs=[...new Set([...nodes.filter(n=>n.matches('.chat-input-wrapper')),...pane.querySelectorAll('.chat-input-wrapper')])].filter(visible).map(n=>({n,r:n.getBoundingClientRect()}));
+    const inputs=chatInputs(pane,nodes).filter(rendered).map(n=>({n,r:n.getBoundingClientRect()}));
     markChat(pane,'window',size.width,size.height);
-    // Native flex/percent dimensions can already react. Only correct viewports
-    // whose dimensions did not follow the resized chat naturally.
     for(const {n,r:a} of viewports){
       const b=n.getBoundingClientRect();
       if(Math.abs(b.width-(a.width+dx))>2||Math.abs(b.height-(a.height+dy))>2)markChat(n,'viewport',a.width+dx,a.height+dy);
     }
-    for(const {n,r:a} of inputs){
-      const b=n.getBoundingClientRect();if(Math.abs(b.width-(a.width+dx))>2)markChat(n,'input',a.width+dx,null);
-      const sc=scaleOf(n),now=n.getBoundingClientRect();
-      const targetBottom=a.bottom+(pane.contains(n)?dy:0);
-      if(sc&&Math.abs(targetBottom-now.bottom)>1){
-        markChat(n,'input',a.width+dx,null);
-        n.style.setProperty('--to-chat-anchor-y',(targetBottom-now.bottom)/sc.y+'px');
-      }
+    for(const {n,r:a} of inputs)markChat(n,'input',a.width+dx,null);
+    // Anchor the parent first, then each composer in screen coordinates.
+    // This works for native bottom-anchored, top-anchored AND nested inputs.
+    // Applying a height delta to the input before moving the parent double-counted it.
+    setChatAnchor(pane,r);
+    for(const {n,r:a} of inputs)setChatAnchor(n,a);
+  }
+  function resetChatOffsets(nodes){
+    for(const n of nodes){if(!rendered(n))continue;n.removeAttribute('data-to-moved');n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');}
+  }
+  function unclipChat(nodes){
+    for(const n of nodes)for(let p=n.parentElement;p&&p!==game;p=p.parentElement){
+      if(p.matches('.positioner,.positioner > .content,.chat-layer,.interface-layer'))p.setAttribute('data-to-unclip','');
     }
-    const sc=scaleOf(pane),now=pane.getBoundingClientRect();
-    if(sc)pane.style.setProperty('--to-chat-anchor-y',(r.bottom-now.bottom)/sc.y+'px');
+  }
+  function sameChatRect(a,b){return !!a&&!!b&&['left','top','width','height'].every(k=>Math.abs(a[k]-b[k])<1.5);}
+  function syncChatGeometry(nodes,force=false){
+    const pane=nodes.find(n=>n.matches('.new-chat-window')&&rendered(n));
+    // Native C often switches display:none. Keep the existing size and translation
+    // untouched while hidden, rather than resetting to the original game layout.
+    if(!pane){unclipChat(nodes);return;}
+    const inputs=chatInputs(pane,nodes).filter(rendered),all=[pane,...inputs];
+    const g=screenBox(),sc=scaleOf(pane),key=JSON.stringify([cfg.chatSize,cfg.offsets.chat,g,sc]);
+    const current=all.map(n=>n.getBoundingClientRect());
+    if(!force&&!chatRefresh&&chatLayout?.key===key&&all.length===chatLayout.nodes.length&&all.every((n,i)=>n===chatLayout.nodes[i]&&sameChatRect(current[i],chatLayout.rects[i]))){unclipChat(nodes);return;}
+    const scroll=[...pane.querySelectorAll('.scroll-wrapper,.scroll-pane,.chat-message-wrapper')].filter(n=>n.scrollHeight>n.clientHeight+1).map(n=>({n,top:n.scrollTop,bottom:n.scrollHeight-n.clientHeight-n.scrollTop<4}));
+    clearChatSize(true);resetChatOffsets(nodes);
+    applyChatSize(nodes);
+    const b=bounds([...new Set([...nodes,...inputs])],true),a=pane.getBoundingClientRect();
+    if(b){
+      const wanted=chatResize?{x:chatResize.anchor.left-a.left,y:chatResize.anchor.bottom-a.bottom}:cfg.offsets.chat||{x:10,y:0};
+      const delta=clampDelta(b,wanted.x,wanted.y);
+      moveGroup(nodes,delta);if(chatResize)chatResize.effective=delta;
+    }
+    // During a drag of the resize handle, the composer has a fixed screen
+    // position. Correct residual native reflow after all translations.
+    if(chatResize){
+      for(const n of inputs){const anchor=chatResize.inputs.get(n);if(anchor)setChatAnchor(n,anchor);}
+    }
+    for(const n of all)n.setAttribute('data-to-chat-ready','');
+    unclipChat(nodes);
+    for(const {n,top,bottom} of scroll)if(n.isConnected)n.scrollTop=bottom?n.scrollHeight-n.clientHeight:top;
+    chatLayout={key,nodes:all,rects:all.map(n=>n.getBoundingClientRect())};chatRefresh=false;
+    rememberChatInline(all);
+  }
+  const CHAT_VARS=['--to-chat-w','--to-chat-h','--to-chat-anchor-x','--to-chat-anchor-y','--to-x','--to-y'];
+  function rememberChatInline(nodes){
+    if(typeof MutationObserver!=='function')return;
+    chatStyleObserver?.disconnect();chatInline.clear();
+    for(const n of [...new Set([...nodes,...sizedChatNodes])])if(n.isConnected){
+      const values=CHAT_VARS.map(k=>[k,n.style.getPropertyValue(k)]).filter(([,v])=>v);
+      if(values.length)chatInline.set(n,values);
+    }
+    if(!chatInline.size)return;
+    // Native show/hide occasionally rewrites an entire style attribute. Restore
+    // only our own cached CSS variables in the microtask before painting.
+    chatStyleObserver=new MutationObserver(records=>{
+      if(!active||drag||chatResize)return;
+      for(const r of records){const n=r.target,values=chatInline.get(n);if(!values||!n.isConnected)continue;
+        for(const [k,v] of values)if(n.style.getPropertyValue(k)!==v)n.style.setProperty(k,v);
+      }
+    });
+    for(const n of chatInline.keys())chatStyleObserver.observe(n,{attributes:true,attributeFilter:['style']});
   }
   function positionChatResize(){
     if(!resizeHandle)return;
@@ -626,18 +951,25 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
     if(!pane)return;
     e.preventDefault();e.stopPropagation();
     const r=pane.getBoundingClientRect();
-    chatResize={pointerId:e.pointerId,x:e.clientX,y:e.clientY,width:r.width,height:r.height};
+    const nodes=groups.get('chat')||[];
+    chatResize={pointerId:e.pointerId,x:e.clientX,y:e.clientY,width:r.width,height:r.height,anchor:r,inputs:new Map(chatInputs(pane,nodes).filter(rendered).map(n=>[n,n.getBoundingClientRect()])),effective:null};
     resizeHandle.setPointerCapture(e.pointerId);
   }
   function moveChatResize(e){
     if(!chatResize||e.pointerId!==chatResize.pointerId)return;
     e.preventDefault();e.stopPropagation();
-    const d=chatResize;cfg.chatSize=chatLimits(d.width+e.clientX-d.x,d.height-e.clientY+d.y,screenBox());
-    if(!chatFrame)chatFrame=requestAnimationFrame(()=>{chatFrame=0;if(chatResize&&active)syncLayout();});
+    const d=chatResize,g=screenBox();
+    const maxW=Math.max(80,g.right-d.anchor.left-5),maxH=Math.max(60,d.anchor.bottom-g.top-5);
+    const size=chatLimits(d.width+e.clientX-d.x,d.height-e.clientY+d.y,g);
+    cfg.chatSize={width:Math.min(size.width,maxW),height:Math.min(size.height,maxH)};rootState();
+    if(!chatFrame)chatFrame=requestAnimationFrame(()=>{chatFrame=0;if(chatResize&&active){syncChatGeometry(groups.get('chat')||[],true);positionChatResize();}});
   }
   function finishChatResize(e){
     if(!chatResize||e.pointerId!==chatResize.pointerId)return;
-    e.stopPropagation();cancelChatResize();save();queueLayout();
+    e.stopPropagation();
+    if(chatFrame){cancelAnimationFrame(chatFrame);chatFrame=0;syncChatGeometry(groups.get('chat')||[],true);}
+    if(chatResize.effective)cfg.offsets.chat={...chatResize.effective};
+    cancelChatResize();rootState();save();queueLayout();
   }
   function cancelChatResize(){
     if(chatFrame){cancelAnimationFrame(chatFrame);chatFrame=0;}
@@ -647,9 +979,8 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
   }
   function syncLayout() {
     if(!game||!active)return;
-    clearChatSize();
-    const oldNodes=[...groups.values()].flat();
-    for(const n of oldNodes){n.removeAttribute('data-to-moved');n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');}
+    const oldNodes=[...groups.values()].flat(),oldChat=groups.get('chat')||[];
+    for(const n of oldNodes)if(!oldChat.includes(n)){n.removeAttribute('data-to-moved');n.style.removeProperty('--to-x');n.style.removeProperty('--to-y');}
     game.querySelectorAll('[data-to-unclip]').forEach(n=>n.removeAttribute('data-to-unclip'));
     const next=new Map(),claimed=[],cache=new Map();
     for(const def of GROUPS) {
@@ -667,7 +998,7 @@ html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
       if(!candidates.length)continue;
       next.set(def.id,candidates);claimed.push(...candidates);
       for(const n of candidates)if(n.getAttribute('data-to-panel')!==def.id)n.setAttribute('data-to-panel',def.id);
-      if(def.id==='chat')applyChatSize(candidates);
+      if(def.id==='chat'){syncChatGeometry(candidates);continue;}
       const b=bounds(candidates);
       if(b)moveGroup(candidates,clampDelta(b,cfg.offsets[def.id]?.x??def.dx??0,cfg.offsets[def.id]?.y??def.dy??0));
     }
@@ -778,7 +1109,7 @@ input[type=checkbox]{accent-color:#858a93}
     el('inv').addEventListener('change',e=>{cfg.hideInventory=e.target.checked;save();applyState();queueLayout();});
     el('chat').addEventListener('change',e=>{cancelChatResize();cfg.hideChat=e.target.checked;save();applyState();queueLayout();});
     el('launcher').addEventListener('change',e=>{cfg.showLauncher=e.target.checked;save();renderMenu();});
-    el('reset-chat').addEventListener('click',()=>{cancelChatResize();cfg.chatSize=null;save();queueLayout();});
+    el('reset-chat').addEventListener('click',()=>{cancelChatResize();cfg.chatSize=null;rootState();save();queueLayout();});
     resizeHandle.addEventListener('pointerdown',beginChatResize);
     resizeHandle.addEventListener('pointermove',moveChatResize);
     for(const ev of ['pointerup','pointercancel','lostpointercapture'])resizeHandle.addEventListener(ev,finishChatResize);
@@ -821,6 +1152,7 @@ input[type=checkbox]{accent-color:#858a93}
     const base=cfg.offsets[def.id]||{x:def.dx||0,y:def.dy||0};
     const current=nodes.map(n=>({n,x:parseFloat(n.style.getPropertyValue('--to-x'))||0,y:parseFloat(n.style.getPropertyValue('--to-y'))||0,scale:scaleOf(n)}));
     if(current.some(v=>!v.scale||(!v.n.hasAttribute('data-to-moved')&&!v.n.hasAttribute('data-to-chat-size')&&!isZeroTranslate(getComputedStyle(v.n).translate))))return;
+    if(def.id==='chat')chatStyleObserver?.disconnect();
     drag={id:def.id,btn,b,startX:e.clientX,startY:e.clientY,base,current,dx:0,dy:0,pointerId:e.pointerId};
     btn.setPointerCapture(e.pointerId);
     btn.addEventListener('pointermove',dragMove);
@@ -845,7 +1177,7 @@ input[type=checkbox]{accent-color:#858a93}
     const d=drag;
     // Store actual translated screen pixels (not unclamped persisted offsets).
     const v=d.current[0];
-    cfg.offsets[d.id]={x:v.x*v.scale.x+d.dx,y:v.y*v.scale.y+d.dy};save();
+    cfg.offsets[d.id]={x:v.x*v.scale.x+d.dx,y:v.y*v.scale.y+d.dy};rootState();save();
     cancelDrag();queueLayout();
   }
   function cancelDrag() {
@@ -928,5 +1260,5 @@ input[type=checkbox]{accent-color:#858a93}
       mapBusy=false;mapStatus='Pełna mapa aktywna';renderMenu();queueLayout();
     },900);
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+  if(document.documentElement)boot();else {const early=new MutationObserver(()=>{if(document.documentElement){early.disconnect();boot();}});early.observe(document,{childList:true});}
 })();

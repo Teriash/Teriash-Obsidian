@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.2 (alpha)
+# Teriash Obsidian — v0.1.3 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -77,3 +77,25 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
 - Przepuszczanie kliknięć przez puste kontenery HUD, przy zachowaniu rzeczywistych obszarów interaktywnych.
 - Wykrywanie toreb i siatki ekwipunku jako wspólnej grupy, także gdy natywne tła są osobnymi elementami.
 - Sprawdzono składnię i symulacje logiki pełnej mapy, ponownego dopasowania, wymiarów czatu oraz grupowania ekwipunku. Nie testowano na zalogowanej grze — rzeczywista struktura NI i dodatków może wymagać dalszego dostosowania selektorów.
+
+## Zmiany w v0.1.3
+- Naprawiono kotwiczenie dolnej krawędzi czatu i pola wpisywania: niezależne
+  wyrównanie pola względem ekranu po zmianie wymiarów i po przesunięciu rodzica.
+- Podczas chowania czatu przez natywny przycisk C skrypt nie usuwa nadanych wymiarów.
+  Nowo utworzony czat ze zapisanym rozmiarem jest odsłaniany dopiero po odtworzeniu
+  układu. Uchwyt zmiany rozmiaru nadal znajduje się w prawym górnym rogu.
+- Arkusz stylów i ustawienia motywu są instalowane przy document-start, zanim
+  zostanie wykryta kanwa gry. Przezroczyste belki i podstawowy wygląd okien są CSS,
+  a nie późniejszą podmianą grafiki; nie dodano cyklicznego skanowania.
+- Rozszerzona, grafitowa oprawa okien i widgetów na podstawie selektorów Galaxy:
+  klany (w tym skarbiec i strój), Otchłań, konfiguracja, umiejętności, zadania,
+  świat, ranking, premium, aukcje, depozyt, handel, sklep, poczta, grupa, minutnik,
+  mapa podręczna, gracze, konsola, wylogowanie i inne natywne okna. Wspólny motyw
+  obejmuje nagłówki, zamykanie, listy, zakładki, pola, suwaki, dolne panele i tipy.
+  Grafiki przedmiotów, stany łupu, mechaniki i położenie kontrolek są zachowane.
+- Do wykrycia małych okien oraz okien dialogowych używane są ich natywne tytuły;
+  rozpoznawanie następuje po dodaniu markup, bez stałej pętli odpytywania gry.
+- Testy lokalne: składnia JS, natywne powiększanie mapy, zachowanie geometrii
+  ukrytego czatu, ponowne pokazanie, obie osie zmiany rozmiaru, pole wpisywania
+  osadzone w czacie i obok niego. Nie wykonano testów w zalogowanej grze —
+  rzeczywiste selektory oraz wygląd/klikalność wszystkich okien wymagają weryfikacji.
