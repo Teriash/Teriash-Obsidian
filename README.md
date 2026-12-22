@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.5 (alpha)
+# Teriash Obsidian — v0.1.6 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -127,3 +127,20 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
   szeroki pasek, wspólny / osobny kontener), niezależne przesuwanie, zapis
   zwinięcia, przywracanie natywnych pozycji i regresja czatu. Testy wyglądu i
   faktycznego przeciągania przedmiotów w NI wymagają uruchomienia gry.
+
+## Zmiany w v0.1.6
+- Usunięta dodatkowa sztuczna siatka 33 px w ekwipunku. Przywrócono
+  natywny rozstaw, położenie i powtarzanie tekstury slotów, zachowując
+  grafitowe przyciemnienie samego tła. Nie zmieniono położenia przedmiotów.
+- Przycisk „Torby” jest kotwiczony do rzeczywistej krawędzi rzędu toreb,
+  z odstępem 3 px i wyśrodkowany pionowo; nadal pamięta stan zwinięcia.
+- Liczba zestawu broni i tarcza chęci walki są wykrywane w prawych
+  narożnikach wyposażenia i przesuwane w lewo, do wolnych narożników panelu.
+  Nie podmieniono ich grafik, stanów, tooltipów ani obsługi kliknięć.
+  Dla wersji NI z nieznanymi klasami wykorzystywane są ograniczone kryteria
+  geometryczne i cechy natywnego elementu. Nie przesuwamy normalnych
+  slotów wyposażenia. Jeżeli element nie zostanie rozpoznany albo jego
+  przesunięcie koliduje z realnym slotem, pozostaje w natywnej pozycji.
+- Sprawdzono składnię, symulacje układu v0.1.5, odstęp przycisku toreb,
+  oba warianty zagnieżdżenia przycisków wyposażenia oraz regresję czatu.
+  Faktyczne selektory przycisków i wygląd slotów wymagają testu w grze.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.1.5
+// @version      0.1.6
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.1.5';
+  const VERSION = '0.1.6';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -139,17 +139,16 @@ html.to-active .game-window-positioner .mini-map .mini-local-map .hide-more .bor
 }
 html.to-active .game-window-positioner .interface-layer .mini-map {background:var(--to-flat)!important;}
 
-/* Bag grid stays native 33px cadence. Item rarity, quantities and bag artwork unchanged. */
+/* Native bag grid texture and pitch retained. Item rarity and bag artwork unchanged. */
 html.to-active .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper) {
   background:var(--to-surface)!important;border-image:none!important;border-color:transparent!important;
   border-radius:6px;box-shadow:var(--to-line),var(--to-shadow)!important;
 }
 html.to-active .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper) .inventory-grid-bg,
 html.to-active .game-window-positioner .inventory-grid.interface-element-item-slot-grid-stretch {
-  background:linear-gradient(to right,#46484b60 1px,transparent 1px),linear-gradient(to bottom,#46484b60 1px,transparent 1px),#111316!important;
-  background-size:33px 33px!important;
+  background-color:#111316!important;
 }
-html.to-active .game-window-positioner :is(.inventory-grid,.inventory_wrapper,.inventory-wrapper) :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):not(:is(.item,.bags-navigation,.bag-slot-wrapper) *) {
+html.to-active .game-window-positioner :is(.inventory-grid,.inventory_wrapper,.inventory-wrapper) :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bags-navigation,.bag-slot-wrapper) *) {
   background:#14161a!important;box-shadow:inset 0 0 0 1px #50525980!important;
 }
 html.to-active .game-window-positioner :is(.equipment-wrapper-outline .equipment-outline-1,.equipment-wrapper-outline .equipment-outline-2,.equipment-wrapper-outline .equipment-outline-3,.equipment-wrapper-outline .equipment-outline-4) {
@@ -323,8 +322,7 @@ html.to-active .game-window-positioner .main-column .stats-wrapper .header-title
   border-color:transparent!important;border-image:none!important;box-shadow:none!important;background:transparent!important;
 }
 html.to-active .game-window-positioner .main-column .inventory-grid-bg:not(:is(.bags-navigation,.bag-slot-wrapper,.eq-slot,.item) *) {
-  background:linear-gradient(to right,#46484b60 1px,transparent 1px),linear-gradient(to bottom,#46484b60 1px,transparent 1px),#111316!important;
-  background-size:33px 33px!important;
+  background-color:#111316!important;
 }
 /* Hit testing: the original map receives clicks in empty HUD areas. Keep
    actual controls and complete usable windows interactive; no synthetic clicks. */
@@ -616,13 +614,11 @@ html.to-active .game-window-positioner [data-to-panel="inventory"]:is(.inventory
   background:transparent!important;border-color:transparent!important;box-shadow:none!important;
 }
 html.to-active .game-window-positioner [data-to-bag-grid] {
-  background:linear-gradient(to right,#54585c38 1px,transparent 1px),linear-gradient(to bottom,#54585c38 1px,transparent 1px),rgba(12,14,17,.92)!important;
-  background-size:33px 33px!important;border-color:#303238!important;border-image:none!important;
+  background-color:rgba(12,14,17,.92)!important;border-color:#303238!important;border-image:none!important;
   border-radius:5px!important;box-shadow:0 0 0 2px #141619cc,0 0 0 3px #575a6180,0 3px 10px #0005!important;
 }
 html.to-active .game-window-positioner :is(.main-column,.inventory_wrapper,.inventory-wrapper) :is(.inventory-grid-bg,.inventory-grid.interface-element-item-slot-grid-stretch,.inventory-grid .interface-element-one-item-slot-background-to-repeat):not(:is(.bags-navigation,.bag-slot-wrapper,.eq-slot,.equipment-wrapper-outline,.item) *) {
-  background:linear-gradient(to right,#54585c38 1px,transparent 1px),linear-gradient(to bottom,#54585c38 1px,transparent 1px),rgba(12,14,17,.92)!important;
-  background-size:33px 33px!important;border-image:none!important;
+  background-color:rgba(12,14,17,.92)!important;border-image:none!important;
 }
 html.to-active .game-window-positioner .inventory-grid :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):not(:is(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bag-slot-wrapper,.bags-navigation,.equipment-wrapper-outline) *) {
   background:#101216e8!important;border-color:#3a3d4288!important;border-image:none!important;box-shadow:inset 0 0 0 1px #494c524d!important;
@@ -655,6 +651,21 @@ html.to-active .game-window-positioner .bags-navigation :is(.selected-bag,.activ
 html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventory"],
 html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventory"] * {
   visibility:hidden!important;pointer-events:none!important;
+}
+
+/* 0.1.6: one original native grid texture, not a second artificial 33px
+   lattice. Blend only the background layer, never the item sprite or its
+   outline. Native background-size/position/repeat are left untouched. */
+html.to-active .game-window-positioner :is(.inventory-grid-bg,.inventory-grid .interface-element-one-item-slot-background-to-repeat):not(:has(.item,.eq-slot,.bag-slot-wrapper)):not(:is(.item,.eq-slot,.bags-navigation,.bag-slot-wrapper) *) {
+  filter:grayscale(.95) brightness(.70)!important;
+}
+html.to-active .game-window-positioner [data-to-native-grid-texture] {
+  background-color:#777a80!important;background-blend-mode:multiply!important;
+}
+/* Native weapon-set and willingness-to-fight controls remain interactive
+   and sit over their original empty corner slots, inside the equipment card. */
+html.to-active .game-window-positioner [data-to-eq-control] {
+  pointer-events:auto!important;z-index:3!important;
 }
 
 `;
@@ -774,6 +785,7 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
         if(n.nodeType!==1)continue;
         if(n.matches('.new-chat-window,.chat-input-wrapper')||n.querySelector?.('.new-chat-window,.chat-input-wrapper')){chatRefresh=true;queueLayout();return;}
         if(r.target.closest?.('.new-chat-window')&&n.matches('.scroll-wrapper,.chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper')){chatRefresh=true;queueLayout();return;}
+        if(r.target.closest?.('[data-to-panel="equipment"]')&&!r.target.closest?.('.item,.eq-slot')&&(n.matches('button,[tip-id],[data-tip-type]')||SET_CONTROL.test(controlDescriptor(n))||FIGHT_CONTROL.test(controlDescriptor(n)))){queueLayout();return;}
         if(r.target.closest?.('[data-to-panel="inventory"]')&&n.matches('.bag-slot-wrapper,.item,.inventory-grid-bg,.bags-navigation-bg'))continue;
         if(n.matches(GROUP_SELECTOR)||n.matches('.positioner,.main-column,.chat-layer')||
            (!r.target.closest?.(GROUP_SELECTOR+',.tip-layer,.loot-window')&&n.querySelector(GROUP_SELECTOR))){
@@ -892,7 +904,7 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
   // In that case move the individual native bag and grid branches together,
   // including their backgrounds, without claiming the entire sidebar.
   function inventoryNodes(candidates) {
-    const foreign='.interface-element-equipment,.interface-element-equipment-with-additional-bag,.stats-wrapper,.new-chat-window,.chat-input-wrapper,.mini-map,.border-window';
+    const foreign='.interface-element-equipment,.interface-element-equipment-with-additional-bag,.stats-wrapper,.new-chat-window,.chat-input-wrapper,.mini-map,.border-window,[data-to-eq-control]';
     const safe=n=>!n.matches(foreign)&&!n.querySelector(foreign)&&getComputedStyle(n).display!=='contents';
     const valid=candidates.filter(n=>safe(n)&&!!n.closest('.main-column,.inventory_wrapper,.inventory-wrapper'));
     const selected=[];
@@ -923,7 +935,7 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
   }
   function clearModuleAlignment(){
     for(const n of alignedModuleNodes){
-      n.removeAttribute('data-to-module-align');n.removeAttribute('data-to-bag-grid');n.removeAttribute('data-to-bag-row');
+      n.removeAttribute('data-to-module-align');n.removeAttribute('data-to-bag-grid');n.removeAttribute('data-to-bag-row');n.removeAttribute('data-to-eq-control');n.removeAttribute('data-to-native-grid-texture');
       n.style.removeProperty('--to-align-x');n.style.removeProperty('--to-align-y');
     }
     alignedModuleNodes.clear();
@@ -944,13 +956,93 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
   function partsOf(nodes,selector){
     return [...new Set(nodes.flatMap(n=>[...(n.matches(selector)?[n]:[]),...n.querySelectorAll(selector)]))].filter(rendered);
   }
-  function alignEquipment(nodes){
+  // The number for a weapon set and the willingness-to-fight shield can be
+  // native siblings of the equipment root. Restrict discovery to its two
+  // right corners; do not touch the actual equipped items or their hitboxes.
+  const SET_CONTROL=/weapon[-_ ]?set|weapons?[-_ ]?(?:switch|change)|(?:eq|equip(?:ment)?|skill)[-_ ]?set|(?:change|switch)[-_ ]?(?:eq[-_ ]?)?set|set[-_ ]?(?:weapon|switch|change|number)|zestaw(?:u|y)?(?:\s+broni)?|zmie[nń]\s+zestaw/i;
+  const FIGHT_CONTROL=/willing(?:ness)?[-_ ]?(?:to[-_ ]?)?fight|fight[-_ ]?(?:ready|mode|will)|battle[-_ ]?(?:ready|mode|will)|pvp[-_ ]?(?:ready|switch|toggle|mode|shield)?|(?:war|fight)[-_ ]?shield|(?:ch[eę][cć]|gotowo[sś][cć])\s+(?:do\s+)?walki|tryb\s+walki/i;
+  const CONTROL_BLOCK='.item,.bag-slot-wrapper,.bags-navigation,.inventory-grid,.inventory-grid-bg,.stats-wrapper,.border-window,.loot-window,.tip-wrapper,.mini-map';
+  function controlDescriptor(n){
+    return [n.getAttribute('class'),n.getAttribute('id'),n.getAttribute('title'),n.getAttribute('aria-label'),n.getAttribute('data-tooltip'),n.getAttribute('data-tip'),n.getAttribute('tip')].filter(Boolean).join(' ');
+  }
+  function cornerOfControl(r,a){
+    const x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+    if(r.width<5||r.height<5||r.width>46||r.height>46||x<a.left+a.width*.55||x>a.right+35)return null;
+    if(y>=a.top-14&&y<=a.top+Math.min(45,a.height*.32))return 'set';
+    if(y<=a.bottom+17&&y>=a.bottom-Math.min(45,a.height*.32))return 'fight';
+    return null;
+  }
+  function equipmentControls(eq){
+    if(!eq||!rendered(eq))return [];
+    const scope=eq.closest('.main-column')||eq.closest('.character_wrapper')||eq.parentElement||eq;
+    const a=eq.getBoundingClientRect(),choices={set:[],fight:[]};
+    // Only the native side column is queried, and only on a layout update.
+    for(const n of scope.querySelectorAll('div,span,button,a,img,svg,[role="button"],[tip-id]')){
+      if(n===eq||n.contains(eq)||n.matches(EQUIPMENT)||n.closest(CONTROL_BLOCK))continue;
+      const slot=n.closest('.eq-slot');
+      // data-st=10 is a native special corner slot, not a worn item.
+      if(slot&&slot.querySelector('.item'))continue;
+      if(!rendered(n))continue;
+      const r=n.getBoundingClientRect(),kind=cornerOfControl(r,a);
+      if(!kind)continue;
+      const desc=controlDescriptor(n),explicit=kind==='set'?SET_CONTROL.test(desc):FIGHT_CONTROL.test(desc);
+      if(slot&&slot.getAttribute('data-st')!=='10'&&!explicit)continue;
+      const label=(n.textContent||'').trim();
+      const hint=n.hasAttribute('tip-id')||n.hasAttribute('data-tip-type')||n.matches('button,a,[role="button"]');
+      const st=getComputedStyle(n);
+      const interactive=hint||st.cursor==='pointer'||/cursor\/5n\./i.test(st.cursor||'');
+      const sprite=!!st.backgroundImage&&st.backgroundImage!=='none'||n.matches('img,svg')||!!n.querySelector('img,svg');
+      // Fallback for client builds without descriptive classes: a single
+      // digit in the top-right and a small tooltip-bearing sprite in the
+      // bottom-right. Do not select generic decorations or empty item slots.
+      const number=kind==='set'&&/^[1-9]$/.test(label);
+      const shield=kind==='fight'&&!label&&sprite&&interactive&&(r.width>=13&&r.height>=13);
+      if(!explicit&&!number&&!shield)continue;
+      // Prefer the actual native interactive wrapper over its inner text/icon.
+      let target=n,score=(explicit?100:0)+(number?45:0)+(shield?28:0)+(interactive?15:0)+(hint?8:0);
+      for(let p=n.parentElement;p&&p!==scope&&p!==eq;p=p.parentElement){
+        if(p.closest(CONTROL_BLOCK)||p.matches(EQUIPMENT)||(p.matches('.eq-slot')&&p.getAttribute('data-st')!=='10'))break;
+        const pr=p.getBoundingClientRect();
+        if(cornerOfControl(pr,a)!==kind||pr.width>40||pr.height>40||p.querySelector('.item'))break;
+        if(p.hasAttribute('tip-id')||p.hasAttribute('data-tip-type')||p.matches('button,a,[role="button"]')){
+          target=p;score+=12;break;
+        }
+      }
+      choices[kind].push({n:target,kind,score});
+    }
+    const result=[];
+    for(const kind of ['set','fight']){
+      const candidate=choices[kind].sort((a,b)=>b.score-a.score)[0];
+      if(candidate&&!result.some(c=>c.n===candidate.n||c.n.contains(candidate.n)||candidate.n.contains(c.n)))result.push(candidate);
+    }
+    return result;
+  }
+  function alignEquipment(nodes,controls=[]){
     // Top-aligned native equipment and stats, on one independent move handle.
     const eq=nodes.find(n=>n.matches(EQUIPMENT)&&rendered(n));
     const stats=nodes.find(n=>n.matches(STATS)&&rendered(n));
-    if(!eq||!stats)return;
-    const a=eq.getBoundingClientRect(),b=stats.getBoundingClientRect();
-    alignModule(stats,a.right+MODULE_GAP+5-b.left,a.top-b.top);
+    if(!eq)return;
+    const a=eq.getBoundingClientRect();
+    if(stats){
+      const b=stats.getBoundingClientRect();
+      alignModule(stats,a.right+MODULE_GAP+5-b.left,a.top-b.top);
+    }
+    // Rightmost normal item column supplies the exact horizontal centre of
+    // the two vacant corner cells. Keep the original vertical placement.
+    const cells=[...eq.querySelectorAll('.eq-slot')].filter(n=>rendered(n)&&n.getAttribute('data-st')!=='10'&&!controls.some(c=>c.n===n||n.contains(c.n)))
+      .map(n=>n.getBoundingClientRect()).filter(r=>r.width>=15&&r.width<=65&&r.left>=a.left-5&&r.right<=a.right+5);
+    const center=cells.length?Math.max(...cells.map(r=>(r.left+r.right)/2)):a.right-Math.min(20,a.width*.16);
+    for(const {n} of controls){
+      if(!rendered(n))continue;
+      const r=n.getBoundingClientRect(),target=Math.min(center-r.width/2,a.right-5-r.width);
+      // If the exact corner centre would cover another slot, try the smallest
+      // leftward correction that still fits inside the card.
+      const options=[target,a.right-5-r.width].map(x=>Math.max(a.left+4,Math.min(r.left,x)));
+      const collides=left=>cells.some(c=>Math.min(left+r.width,c.right)-Math.max(left,c.left)>3&&Math.min(r.bottom,c.bottom)-Math.max(r.top,c.top)>3);
+      const left=options.find(x=>!collides(x));
+      if(left==null)continue;
+      alignModule(n,left-r.left,0);
+    }
   }
   function alignInventory(nodes){
     const grids=partsOf(nodes,'.inventory-grid');
@@ -961,6 +1053,8 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
     const gr=grid.getBoundingClientRect();
     // Frame only the primary grid surface, retaining native item layers.
     markModule(grid,'data-to-bag-grid');
+    const nativeTexture=getComputedStyle(grid).backgroundImage;
+    if(nativeTexture&&nativeTexture!=='none')markModule(grid,'data-to-native-grid-texture');
     const rows=partsOf(nodes,'.bags-navigation').filter(n=>!n.contains(grid));
     const slots=partsOf(nodes,'.bag-slot-wrapper').filter(n=>!grid.contains(n));
     const row=rows[0];
@@ -999,19 +1093,29 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
   function setBagsCollapsed(value){
     cfg.collapseBags=!!value;save();applyState();queueLayout();
   }
+  function bagBarBounds(nodes){
+    const slots=partsOf(nodes,'.bag-slot-wrapper').filter(n=>!n.closest('.inventory-grid'));
+    if(slots.length)return bounds(slots,true);
+    const rows=partsOf(nodes,'.bags-navigation').filter(n=>!n.querySelector('.inventory-grid'));
+    return bounds(rows,true);
+  }
+  function bagTogglePosition(bar,g,w=58,h=25){
+    let x=bar.left-w-3,y=(bar.top+bar.bottom-h)/2;
+    if(x<g.left+5){
+      if(bar.right+w+3<=g.right-5)x=bar.right+3;
+      else {x=bar.left;y=bar.top-h-3;if(y<g.top+5)y=bar.bottom+3;}
+    }
+    return {x:Math.max(g.left+5,Math.min(x,g.right-w-5)),y:Math.max(g.top+5,Math.min(y,g.bottom-h-5))};
+  }
   function positionBagToggle(){
     if(!bagToggle)return;
-    const nodes=groups.get('inventory')||[],b=moduleBounds('inventory',nodes);
-    bagToggle.hidden=!active||editing||cfg.hideInventory||!b;
+    const nodes=groups.get('inventory')||[];
+    const bar=bagBarBounds(nodes)||moduleBounds('inventory',nodes);
+    bagToggle.hidden=!active||editing||cfg.hideInventory||!bar;
     if(bagToggle.hidden)return;
-    const g=screenBox(),w=63,h=25;
-    let x=b.left-w-6,y=b.top;
-    if(x<g.left+5){
-      if(b.right+w+6<=g.right-5)x=b.right+6;
-      else {x=b.left;y=b.top-h-6;if(y<g.top+5)y=b.bottom+6;}
-    }
-    bagToggle.style.left=Math.max(g.left+5,Math.min(x,g.right-w-5))+'px';
-    bagToggle.style.top=Math.max(g.top+5,Math.min(y,g.bottom-h-5))+'px';
+    const {x,y}=bagTogglePosition(bar,screenBox());
+    bagToggle.style.left=x+'px';
+    bagToggle.style.top=y+'px';
     bagToggle.textContent=cfg.collapseBags?'Torby ▸':'Torby ▾';
     bagToggle.title=cfg.collapseBags?'Pokaż torby i przedmioty':'Zwiń torby i przedmioty';
     bagToggle.setAttribute('aria-label',bagToggle.title);
@@ -1203,7 +1307,13 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
     let defaultHeaderBottom=null;
     for(const def of GROUPS) {
       if(!cache.has(def.selector))cache.set(def.selector,[...game.querySelectorAll(def.selector)].filter(owns));
-      let candidates=cache.get(def.selector);
+      let candidates=cache.get(def.selector),controls=[];
+      if(def.id==='equipment'){
+        const eq=candidates.find(n=>n.matches(EQUIPMENT)&&rendered(n));
+        controls=equipmentControls(eq).filter(c=>owns(c.n));
+        for(const c of controls)markModule(c.n,'data-to-eq-control');
+        candidates=[...new Set([...candidates,...controls.map(c=>c.n)])];
+      }
       if(def.id==='inventory')candidates=inventoryNodes(candidates);
       if(def.corner){
         const g=screenBox();
@@ -1219,7 +1329,7 @@ html.to-active.to-collapse-bags .game-window-positioner [data-to-panel="inventor
       if(def.id==='chat'){syncChatGeometry(candidates);continue;}
       if(def.id==='equipment'||def.id==='inventory'){
         const g=screenBox();
-        if(def.id==='equipment')alignEquipment(candidates);else alignInventory(candidates);
+        if(def.id==='equipment')alignEquipment(candidates,controls);else alignInventory(candidates);
         const b=moduleBounds(def.id,candidates);if(!b)continue;
         const preset=def.id==='equipment'?defaultEquipmentOffset(b,g):defaultInventoryOffset(b,g,defaultHeaderBottom);
         if(def.id==='equipment')defaultHeaderBottom=b.bottom+preset.y;
@@ -1302,7 +1412,7 @@ input[type=checkbox]{accent-color:#858a93}
 .resize-chat{position:fixed;pointer-events:auto;width:16px;height:16px;padding:0;cursor:nesw-resize;touch-action:none;user-select:none;border:0;border-radius:0 4px 0 4px;background:linear-gradient(135deg,#25282d,#555960);color:#e6e8ed;font:13px/16px Arial;text-align:center;opacity:.8}
 .resize-chat:hover,.resize-chat:active{opacity:1;background:#71757d}
 .resize-chat[hidden]{display:none}
-.bag-toggle{position:fixed;pointer-events:auto;width:63px;height:25px;padding:0;text-align:center;font:11px/23px Arial,sans-serif;background:linear-gradient(150deg,#33363beb,#141619ed);border:1px solid #5b6069;border-radius:5px;box-shadow:0 2px 5px #0007}
+.bag-toggle{position:fixed;pointer-events:auto;width:58px;height:25px;padding:0;text-align:center;font:11px/23px Arial,sans-serif;background:linear-gradient(150deg,#33363beb,#141619ed);border:1px solid #5b6069;border-radius:5px;box-shadow:0 2px 5px #0007}
 .bag-toggle[hidden]{display:none}
 </style>
 <button class="launch" id="launch" title="Ustawienia Obsidian" aria-label="Ustawienia Obsidian">O</button>
