@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.9 (alpha)
+# Teriash Obsidian — v0.2.0 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -193,3 +193,28 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
   Nie zmieniono warstw tooltipów ani ustawień użytkownika.
 - Sprawdzono składnię i symulacje typowych oraz dodatkowych warstw
   tła. Wygląd na mapie wymaga potwierdzenia w uruchomionym NI.
+
+
+## Zmiany w v0.2.0
+- Usunięto także tła na samych kontenerach grafik toreb (w tym dodatkowe
+  warstwy sprite GUI i bezpiecznie rozpoznane pseudoelementy). Zachowano
+  grafiki przedmiotów, liczniki, oznaczenie aktywnej torby i tło siatki v0.1.9.
+- Zmieniono przesuwanie wyposażenia i toreb: zamiast samej wizualnej
+  translacji CSS używane są rzeczywiste pozycje left/top/right/bottom.
+  Kontrola porównuje przesunięcie obszarów upuszczania, ich wielkość
+  i współrzędne offsetLeft/offsetTop. W przypadku niezgodności przywracane
+  jest natywne położenie tych paneli. Reszta interfejsu nadal jest pływająca.
+- Skrypt nie przebudowuje układu podczas trzymania przedmiotu myszą;
+  obszary upuszczania ekwipunku pozostają interaktywne, a znane natywne
+  elementy przeciągania nie otrzymują wymuszonych pointer-events.
+- Dodano opcję „Natywne położenie ekwipunku” w ustawieniach Obsidian.
+  Przywraca ona oryginalną pozycję toreb i wyposażenia, zachowując motyw
+  oraz zapisane własne pozycje do ponownego użycia. To tryb zgodności,
+  jeżeli dany klient NI opiera się na innych współrzędnych.
+- Nie zmieniono funkcji gry odpowiedzialnych za przenoszenie, wyrzucanie lub
+  niszczenie przedmiotów. Komunikat potwierdzający pozostaje nienaruszony.
+- Testy składni oraz symulacje położenia lewego/prawego kotwiczenia,
+  wykrywania błędnych offsetów, powrotu do natywnego układu, ochrony
+  podczas przeciągania i podmiany dekoracyjnych warstw grafik przeszły
+  poprawnie. Rzeczywiste upuszczanie przedmiotów nadal wymaga testu
+  w grze (najpierw na tanim przedmiocie; anuluj ewentualny komunikat).
