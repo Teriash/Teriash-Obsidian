@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.1.1 (alpha)
+# Teriash Obsidian — v0.1.2 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -23,20 +23,28 @@ Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
 - **Przesuwaj panele**: przeciągnij podpisane uchwyty nad wykrytymi grupami UI;
   okno ustawień znika na czas przesuwania; zakończ przesuwanie przyciskiem ✓ po ustawieniu pozycji. Położenie zapisuje się w Tampermonkey.
 - **Ukryj ekwipunek / czat**: ukrywa wykryte grupy wizualnie, bez usuwania danych.
-- **Przywróć położenie**: przywraca domyślny układ i pokazuje ukryte panele, nie wyłącza testu powiększonej mapy.
+- **Przywróć położenie**: przywraca domyślny układ i pokazuje ukryte panele, przywraca też natywne wymiary czatu. Pełna mapa pozostaje domyślna.
 - Gdy ukryjesz ikonę O, ustawienia są nadal dostępne z menu Tampermonkey.
 - Jeśli Galaxy jest uruchomiony, Obsidian pozostaje nieaktywny, aby nie mieszać motywów.
 
-## Powiększenie widocznej mapy — eksperyment
-Przezroczyste belki odsłaniają jedynie obszar, który gra już renderuje.
-Opcja **Testuj pełniejszą mapę** próbuje zwiększyć geometrię natywnej warstwy mapy,
-a następnie wywołuje standardowe zdarzenie resize. Nie rozciąga bitmapy kanwy i nie
-podmienia mechaniki ruchu. Jeżeli gra nie zwiększy własnej rozdzielczości renderowania
-albo nie zachowa skali, skrypt automatycznie przywróci pierwotną geometrię.
-Opcja nie jest domyślnie aktywna i nie zapamiętuje się po odświeżeniu.
-Przy ewentualnym przesunięciu kliknięć, błędach minimapy lub zasłonięciu mapy
-kliknij przycisk przywrócenia natywnego rozmiaru albo odśwież grę.
-Powiększenie zależy od implementacji NI na danym świecie.
+## Pełna mapa i czat
+Mapa automatycznie zajmuje cały dostępny obszar gry. Nie ma przełącznika rozmiaru mapy.
+Skrypt powiększa natywną warstwę mapy i używa standardowego zdarzenia resize,
+bez rozciągania bitmapy kanwy i podmiany funkcji ruchu. Powiększenie jest ponawiane
+po zmianie rozmiaru okna i odtworzeniu kanwy. Jeśli silnik nie potrafi zachować
+prawidłowej rozdzielczości i skali, skrypt ze względów technicznych przywróci
+natywną geometrię. Ewentualny problem z trafianiem kliknięć należy zgłosić;
+w razie potrzeby można wyłączyć cały motyw.
+
+- **Czat:** przeciągnij mały uchwyt ↗ w prawym górnym rogu czatu. W prawo zwiększasz
+  szerokość, w górę wysokość; w przeciwnych kierunkach zmniejszasz. Rozmiar jest
+  zapisywany lokalnie, a dolna krawędź pozostaje przy dotychczasowym położeniu,
+  jeśli pozwala na to rozmiar okna. Przycisk „Przywróć rozmiar czatu” resetuje same wymiary.
+- **Kliknięcia mapy:** puste części przezroczystych belek, szerokie dekoracyjne
+  kontenery i wolna część prawej kolumny przepuszczają kliknięcia do mapy.
+  Rzeczywiste przyciski, sloty, przedmioty i inne kontrolki nadal obsługują mysz.
+- **Torby / ekwipunek:** w trybie przesuwania jeden uchwyt ma przesuwać razem
+  nawigację toreb, siatkę przedmiotów i ich tła, niezależnie od wyposażenia postaci.
 
 ## Zakres wersji
 - Przezroczyste tła górnej, dolnej i bocznych belek (bez usuwania kontrolek).
@@ -62,3 +70,10 @@ dostosować po pierwszych testach. Nie włączaj obu motywów jednocześnie.
 - Mniej kolizji z ustawieniami: przycisk O po prawej od lewego górnego zestawu widgetów, panel składa się podczas edycji.
 - Dotychczas zapisane pozycje profilu, czatu, dolnego HUD-u i wykrytych paneli zachowane. Grupy widgetów otrzymują nowe niezależne identyfikatory. Można przywrócić bieżące domyślne pozycje.
 - Testy lokalne: składnia JS i funkcje ograniczeń położenia, identyfikacji narożników, powiększenia mapy i przywracania rozmiaru. Nie testowano tej wersji w zalogowanej grze; selektory bazują na poprzednim motywie i przesłanych zrzutach.
+
+## Zmiany w v0.1.2
+- Domyślna pełna mapa z ponownym dopasowaniem po zmianie rozmiaru okna.
+- Swobodna zmiana szerokości i wysokości czatu, lokalny zapis wymiarów i reset samego rozmiaru.
+- Przepuszczanie kliknięć przez puste kontenery HUD, przy zachowaniu rzeczywistych obszarów interaktywnych.
+- Wykrywanie toreb i siatki ekwipunku jako wspólnej grupy, także gdy natywne tła są osobnymi elementami.
+- Sprawdzono składnię i symulacje logiki pełnej mapy, ponownego dopasowania, wymiarów czatu oraz grupowania ekwipunku. Nie testowano na zalogowanej grze — rzeczywista struktura NI i dodatków może wymagać dalszego dostosowania selektorów.
