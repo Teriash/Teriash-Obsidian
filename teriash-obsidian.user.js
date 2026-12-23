@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.6
+// @version      0.2.7
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.6';
+  const VERSION = '0.2.7';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -35,6 +35,7 @@
   const EQUIPMENT = '.equipment-wrapper,.equipment-wrapper-outline,.interface-element-equipment,.interface-element-equipment-with-additional-bag';
   const STATS = '.character_wrapper .stats-wrapper,.main-column .stats-wrapper,.positioner.right .stats-wrapper';
   const GROUPS = [
+    {id:'core', label:'Obsidian Core', selector:'.interface-layer .positioner.top .hud-container,.bottom-panel-of-bottom-positioner',multiple:true},
     {id:'profile', label:'Profil / lokacja', selector:'.interface-layer .positioner.top .hud-container', dy:12},
     {id:'minimap', label:'Minimapa', selector:'.interface-layer .mini-map', dx:-10,dy:8},
     {id:'action', label:'Życie / skróty', selector:'.bottom-panel-of-bottom-positioner', dy:-25},
@@ -50,7 +51,7 @@
   const GROUP_SELECTOR = [...new Set(GROUPS.map(g=>g.selector))].join(',');
   const ACTION_PARTS = '.hp-indicator-wrapper,.hp-indicator,.exp-bar-wrapper,.bottom-panel-pointer-bg,.slots,.skill-usable-slots,.lagmeter,.battle-bars-wrapper';
   const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu';
-  const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,panelLayoutVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null};
+  const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,panelLayoutVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null,coreEnabled:true,coreScale:100};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
   let cfg = readSettings(), editing = false, game = null, gameCanvas = null, active = false;
   let mapState = null, mapBusy = false, mapTimer = 0, mapStartTimer = 0, mapRetries = 0, mapStatus = 'Przygotowywanie pełnej mapy…';
@@ -69,6 +70,7 @@
     if (typeof v !== 'object') v={};
     const out = {...defaults,...v,edit:false,offsets:{}};
     out.opacity = Math.max(50,Math.min(96,Number(out.opacity)||86));
+    out.coreEnabled=v.coreEnabled!==false;out.coreScale=coreScaleSetting(v.coreScale??100);
     for (const {id} of GROUPS) {
       const o=v.offsets?.[id];
       if (o && Number.isFinite(o.x) && Number.isFinite(o.y)) out.offsets[id]={x:o.x,y:o.y};
@@ -760,6 +762,77 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   z-index:20!important;
 }
 
+/* Obsidian Core: original profile and shortcuts remain in their native
+   ancestors. Only the two live meters are painted by the theme. */
+html.to-active .game-window-positioner [data-to-core-pos] {
+  translate:calc(var(--to-core-bx,0px) + var(--to-core-x,0px)) calc(var(--to-core-by,0px) + var(--to-core-y,0px)) var(--to-core-bz,0px)!important;
+  scale:var(--to-core-sx,1) var(--to-core-sy,1)!important;
+  transform-origin:top left!important;
+}
+html.to-active .game-window-positioner [data-to-core-root="profile"] {
+  border-radius:8px 8px 2px 2px!important;
+  overflow:visible!important;
+}
+html.to-active .game-window-positioner [data-to-core-root="action"] {
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+  overflow:visible!important;
+}
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-root="action"],
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-tray] {pointer-events:none!important;}
+html.to-active .game-window-positioner [data-to-core-tray] {overflow:visible!important;}
+html.to-active .game-window-positioner [data-to-core-tray="span"] {
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+}
+html.to-active .game-window-positioner [data-to-core-root="action"] [data-to-core-slot] {
+  border-radius:5px!important;border-color:#494d54!important;
+}
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-slot],
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-hit] {pointer-events:auto!important;}
+html.to-active .game-window-positioner [data-to-core-hit] {
+  opacity:0!important;
+}
+html.to-active .game-window-positioner [data-to-core-card] {
+  box-sizing:border-box!important;position:absolute!important;left:0!important;top:0!important;
+  width:360px!important;height:38px!important;margin:0!important;padding:4px 6px!important;
+  background:var(--to-surface)!important;box-shadow:inset 0 0 0 1px #505359aa,0 4px 10px #0006!important;
+  border:0!important;border-radius:0 0 8px 8px!important;display:grid!important;
+  grid-template-rows:16px 10px!important;gap:4px!important;pointer-events:none!important;
+  font:10px/1 Arial,sans-serif!important;color:#eef0f4!important;
+  z-index:3!important;overflow:hidden!important;
+}
+html.to-active .game-window-positioner [data-to-core-card][hidden] {display:none!important;}
+html.to-active .game-window-positioner [data-to-core-card] * {box-sizing:border-box!important;pointer-events:none!important;}
+html.to-active .game-window-positioner .to-core-health,
+html.to-active .game-window-positioner .to-core-xp {
+  position:relative!important;overflow:hidden!important;border-radius:4px!important;
+  background:#321c23!important;box-shadow:inset 0 0 0 1px #71374080!important;
+}
+html.to-active .game-window-positioner .to-core-hpfill,
+html.to-active .game-window-positioner .to-core-xpfill {
+  position:absolute!important;inset:0 auto 0 0!important;width:var(--to-core-health-pct,0%)!important;
+  background:linear-gradient(180deg,#b34b52,#74262e)!important;border-radius:3px!important;
+}
+html.to-active .game-window-positioner .to-core-hplabel {
+  position:absolute!important;inset:0!important;display:grid!important;place-items:center!important;
+  font:bold 11px/1 Arial,sans-serif!important;color:#fff!important;text-shadow:0 1px 2px #000!important;
+}
+html.to-active .game-window-positioner .to-core-meta {display:grid!important;grid-template-columns:minmax(0,1fr) 60px!important;gap:5px!important;}
+html.to-active .game-window-positioner .to-core-xp {background:#292633!important;box-shadow:inset 0 0 0 1px #77708c66!important;}
+html.to-active .game-window-positioner .to-core-xpfill {
+  width:var(--to-core-exp-pct,0%)!important;background:linear-gradient(180deg,#b7a2eb,#66509b)!important;
+}
+html.to-active .game-window-positioner .to-core-xplabel {
+  position:absolute!important;inset:0 4px!important;line-height:10px!important;color:#e3daf7!important;
+  font-size:9px!important;white-space:nowrap!important;text-shadow:0 1px 2px #000!important;
+}
+html.to-active .game-window-positioner .to-core-ttl {font-size:9px!important;line-height:10px!important;text-align:right!important;color:#c4c6cf!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to-core-health {
+  animation:to-core-low 1.65s ease-in-out infinite;
+}
+@keyframes to-core-low {0%,100%{box-shadow:inset 0 0 0 1px #b3444d80}50%{box-shadow:inset 0 0 0 2px #ff7379,0 0 5px #f1434a99}}
+@media(prefers-reduced-motion:reduce){html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to-core-health {animation:none!important;box-shadow:inset 0 0 0 2px #e7646b!important;}}
+
+
 `;
 
   function rootState() {
@@ -881,6 +954,9 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
       // item counters, tooltip text and class flips never trigger geometry scans.
       for(const r of records) for(const n of [...r.addedNodes,...r.removedNodes]){
         if(n.nodeType!==1)continue;
+        if(n.matches('[data-to-core-card]')||r.target.closest?.('[data-to-core-card]'))continue;
+        if(r.target.closest?.('.bottom-panel-of-bottom-positioner')&&
+           (n.matches(CORE_DISCOVERY)||(!r.target.closest?.('.usable-slot,.skill-usable-slot,.hp-indicator,.pointer-exp,.pointer-ttl')&&n.querySelector?.(CORE_DISCOVERY)))){queueLayout();return;}
         if(n.matches('.new-chat-window,.chat-input-wrapper')||n.querySelector?.('.new-chat-window,.chat-input-wrapper')){chatRefresh=true;queueLayout();return;}
         if(r.target.closest?.('.new-chat-window')&&n.matches('.scroll-wrapper,.chat-message-wrapper,.chat-messages,.chat-messages-wrapper,.messages-wrapper')){chatRefresh=true;queueLayout();return;}
         if(r.target.closest?.('[data-to-panel="equipment"]')&&!r.target.closest?.('.item,.eq-slot')&&(n.matches('button,[tip-id],[data-tip-type]')||SET_CONTROL.test(controlDescriptor(n))||FIGHT_CONTROL.test(controlDescriptor(n)))){queueLayout();return;}
@@ -953,7 +1029,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
         // The native drop event is in viewport coordinates, the same coordinate
         // space as getBoundingClientRect; zoom does not need another conversion.
         const guarded={...options,drop:function(event,ui){
-          if(nativeInventoryAt(event?.clientX,event?.clientY))return;
+          if(nativeInventoryAt(event?.clientX,event?.clientY)||coreContainsPoint(event?.clientX,event?.clientY))return;
           return originalDrop.apply(this,arguments);
         }};
         const result=register.call(this,guarded,...rest);
@@ -987,8 +1063,8 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
   }
   function beginNativeItemPointer(e){
     if(!active||e.button!==0||!game?.contains(e.target))return;
-    if(chatContainsPoint(e.clientX,e.clientY))ensureChatMapClickGuard();
-    if(e.target.closest?.('.item,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
+    if(chatContainsPoint(e.clientX,e.clientY)||coreContainsPoint(e.clientX,e.clientY))ensureChatMapClickGuard();
+    if(e.target.closest?.('.item,.usable-slot,.skill-usable-slot,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
       // Revalidate the map manager before a drag if it changed after a gateway.
       ensureNativeMapDropHook();
       clearTimeout(itemUnlockTimer);itemUnlockTimer=0;
@@ -1016,6 +1092,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     n.removeAttribute('data-to-panel');clearMove(n);
   }
   function clearGroups() {
+    clearCore();
     chatStyleObserver?.disconnect();chatStyleObserver=null;chatInline.clear();
     rightStyleObserver?.disconnect();rightStyleObserver=null;rightInline.clear();
     clearChatSize();chatLayout=null;chatRefresh=false;
@@ -1606,10 +1683,10 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     if(!active||!map||typeof map.onclick!=='function')return false;
     if(chatMapClickHooks.get(map)===map.onclick)return true;
     const nativeClick=map.onclick;
-    // Only the map walking callback is filtered. Do not stop input events at
+    // Only map walking under the visible chat and Core is filtered. Do not stop input events at
     // document level or interfere with the native chat's keyboard shortcuts.
     function guardedMapClick(event){
-      if(chatContainsPoint(event?.clientX,event?.clientY))return;
+      if(chatContainsPoint(event?.clientX,event?.clientY)||coreContainsPoint(event?.clientX,event?.clientY))return;
       return nativeClick.apply(this,arguments);
     }
     try{
@@ -1732,17 +1809,324 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     const d=chatResize;chatResize=null;
     try{if(resizeHandle?.hasPointerCapture(d.pointerId))resizeHandle.releasePointerCapture(d.pointerId);}catch(_){}
   }
+  // Core positions only native objects, never reparents or clones shortcuts.
+  // The only new DOM is a pointer-transparent card mirroring native values.
+  const CORE_PROFILE='.interface-layer .positioner.top .hud-container';
+  const CORE_ACTION='.bottom-panel-of-bottom-positioner';
+  const CORE_DISCOVERY='.hp-indicator-wrapper,.hp-indicator,.hpp,.exp-bar-wrapper,.pointer-exp,.pointer-ttl,.slots,.usable-slot,.skill-usable-slots,.skill-usable-slot,.battle-bars-wrapper,.lagmeter';
+  const CORE_KEYS=['--to-core-bx','--to-core-by','--to-core-bz','--to-core-x','--to-core-y','--to-core-sx','--to-core-sy'];
+  const corePositions=new Map(),coreMarks=new Map(),coreUnclip=new Set();
+  let coreState=null,coreCard=null,coreValueObserver=null,coreStyleObserver=null,coreSizeObserver=null;
+  let coreStatus='Core: oczekiwanie na interfejs gry';
+
+  function coreScaleSetting(value){
+    const n=Number(value);
+    return Number.isFinite(n)?Math.max(65,Math.min(135,Math.round(n))):100;
+  }
+  function percentFromText(value){
+    const match=String(value??'').match(/(?:^|[^\d.,-])(\d+(?:[.,]\d+)?)\s*%/);
+    if(!match)return null;
+    const n=Number(match[1].replace(',','.'));
+    return Number.isFinite(n)&&n>=0&&n<=100?{value:n,label:match[1].replace('.',',')+'%'}:null;
+  }
+  function rectAt(left,top,width,height){return {left,top,width,height,right:left+width,bottom:top+height};}
+  function coreLayoutPlan(g,profile,requested,count){
+    // Logical screen dimensions, independent of the client's UI zoom.
+    // The existing profile is uniformly fitted, so currency buttons remain
+    // intact. Scale down automatically only if the viewport is too narrow.
+    const width=Math.min(368,Math.max(245,profile.width));
+    const fit=Math.min(width/profile.width,61/profile.height);
+    const cw=profile.width*fit,ch=profile.height*fit;
+    const cell=40,gap=3,wingGap=8,wingW=4*cell+3*gap;
+    const total=cw+2*(wingW+wingGap);
+    const meterH=38,baseH=ch+meterH;
+    const scale=Math.min(coreScaleSetting(requested)/100,Math.max(.15,(g.right-g.left-12)/total),Math.max(.15,(g.bottom-g.top-12)/baseH));
+    const fullW=total*scale,left=(g.left+g.right-fullW)/2,top=g.top+7;
+    const center=left+(wingW+wingGap)*scale;
+    const profileRect=rectAt(center,top,cw*scale,ch*scale);
+    const meter=rectAt(center,profileRect.bottom-1,cw*scale,meterH*scale);
+    const wingY=top+(baseH-cell)*scale/2;
+    const slots=[];
+    for(let i=0;i<count;i++){
+      const side=i<4?left:center+(cw+wingGap)*scale;
+      const col=i<4?i:i-4;
+      if(i<8)slots.push(rectAt(side+col*(cell+gap)*scale,wingY,cell*scale,cell*scale));
+      else slots.push(rectAt(center+((i-8)%8)*(cell+gap)*scale,meter.bottom+(3+Math.floor((i-8)/8)*(cell+gap))*scale,cell*scale,cell*scale));
+    }
+    const mx=meter.width/360,my=meter.height/38;
+    const hp=rectAt(meter.left+6*mx,meter.top+4*my,348*mx,16*my);
+    const xp=rectAt(meter.left+6*mx,meter.top+24*my,283*mx,10*my);
+    const ttl=rectAt(meter.left+294*mx,xp.top,60*mx,10*my);
+    return {scale,profile:profileRect,meter,slots,hp,xp,ttl,left,top,width:fullW};
+  }
+  function coreMark(n,key,value=''){
+    if(!n)return;
+    if(!coreMarks.has(n))coreMarks.set(n,new Set());
+    coreMarks.get(n).add(key);n.setAttribute(key,value);
+  }
+  function clearCore(removeCard=true){
+    coreValueObserver?.disconnect();coreValueObserver=null;
+    coreStyleObserver?.disconnect();coreStyleObserver=null;
+    coreSizeObserver?.disconnect();coreSizeObserver=null;
+    for(const [n,keys] of coreMarks)for(const k of keys)n.removeAttribute(k);
+    coreMarks.clear();
+    for(const n of coreUnclip)n.removeAttribute('data-to-unclip');coreUnclip.clear();
+    for(const n of corePositions.keys())for(const k of CORE_KEYS)n.style.removeProperty(k);
+    corePositions.clear();coreState=null;
+    if(coreCard){if(removeCard){coreCard.remove();coreCard=null;}else coreCard.hidden=true;}
+  }
+  function coreWrite(n,state,key,value){
+    const v=String(value);state.vars.set(key,v);
+    if(n.style.getPropertyValue(key)!==v)n.style.setProperty(key,v);
+  }
+  function corePosition(n){
+    if(corePositions.has(n))return corePositions.get(n);
+    const st=getComputedStyle(n),base=nativeTranslateParts(st.translate);
+    const ns=(!st.scale||st.scale==='none')?[1,1]:st.scale.split(/\s+/).map(Number);
+    const sc=moveScale(n);
+    if(!sc||ns.some(v=>!Number.isFinite(v)||v<=0))throw Error('Skala elementu NI');
+    const state={x:0,y:0,sx:ns[0],sy:ns[1]??ns[0],vars:new Map()};
+    corePositions.set(n,state);
+    for(let i=0;i<3;i++)coreWrite(n,state,'--to-core-b'+['x','y','z'][i],base[i]);
+    coreWrite(n,state,'--to-core-x','0px');coreWrite(n,state,'--to-core-y','0px');
+    coreWrite(n,state,'--to-core-sx',state.sx);coreWrite(n,state,'--to-core-sy',state.sy);
+    coreMark(n,'data-to-core-pos');
+    for(let p=n.parentElement;p&&p!==game;p=p.parentElement){
+      const st=getComputedStyle(p),clipped=/hidden|clip/.test(st.overflowX||'')||/hidden|clip/.test(st.overflowY||'');
+      if(p.matches('.positioner,.positioner > .content,.interface-layer,.bottom-panel-of-bottom-positioner,.slots,.skill-usable-slots,.bottom-panel-pointer-bg,.hp-indicator-wrapper,.exp-bar-wrapper')||
+         (clipped&&!p.matches('.scroll-wrapper,.scroll-pane,.inventory_wrapper,.inventory-wrapper'))){
+        if(!p.hasAttribute('data-to-unclip')){p.setAttribute('data-to-unclip','');coreUnclip.add(p);}
+      }
+    }
+    return state;
+  }
+  function coreShift(n,dx,dy){
+    const s=corePosition(n),sc=moveScale(n);
+    if(!sc)throw Error('Przesunięcie Core');
+    s.x+=dx/sc.x;s.y+=dy/sc.y;
+    coreWrite(n,s,'--to-core-x',s.x+'px');coreWrite(n,s,'--to-core-y',s.y+'px');
+  }
+  function corePlace(n,target,mode='stretch'){
+    const s=corePosition(n);
+    let r=n.getBoundingClientRect();
+    if(mode!=='move'){
+      if(r.width<=0||r.height<=0)throw Error('Brak wymiarów elementu NI');
+      let fx=target.width/r.width,fy=target.height/r.height;
+      if(mode==='uniform')fx=fy=Math.min(fx,fy);
+      if(!Number.isFinite(fx)||!Number.isFinite(fy)||fx<=0||fy<=0)throw Error('Nieprawidłowy wymiar Core');
+      s.sx*=fx;s.sy*=fy;
+      coreWrite(n,s,'--to-core-sx',s.sx);coreWrite(n,s,'--to-core-sy',s.sy);
+      r=n.getBoundingClientRect();
+    }
+    const x=target.left+(mode==='uniform'?(target.width-r.width)/2:0);
+    const y=target.top+(mode==='uniform'?(target.height-r.height)/2:0);
+    coreShift(n,x-r.left,y-r.top);
+    r=n.getBoundingClientRect();
+    if(Math.abs(r.left-x)>3||Math.abs(r.top-y)>3)throw Error('NI nie przyjęło położenia');
+    if(mode==='stretch'&&(Math.abs(r.width-target.width)>3||Math.abs(r.height-target.height)>3))throw Error('NI nie przyjęło skali');
+    return r;
+  }
+  function coreUnion(rects){
+    const r=rects.filter(a=>a&&a.width>0&&a.height>0);
+    if(!r.length)return null;
+    const left=Math.min(...r.map(a=>a.left)),top=Math.min(...r.map(a=>a.top));
+    return rectAt(left,top,Math.max(...r.map(a=>a.right))-left,Math.max(...r.map(a=>a.bottom))-top);
+  }
+  function coreTargets(s=coreState){
+    return s?[s.profile,s.card,...s.slots,...s.extra].filter(n=>n?.isConnected&&visible(n)):[];
+  }
+  function coreBounds(){return coreUnion(coreTargets().map(n=>n.getBoundingClientRect()));}
+  function coreContainsPoint(x,y){
+    if(!active||!coreState||!Number.isFinite(x)||!Number.isFinite(y))return false;
+    return coreTargets().some(n=>{const r=n.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;});
+  }
+  function coreSource(action){
+    const wrapper=action.querySelector('.hp-indicator-wrapper'),indicator=action.querySelector('.hp-indicator');
+    return {hpNode:action.querySelector('.hp-indicator .hpp,.hp-indicator-wrapper .hpp'),
+      hpHit:wrapper&&rendered(wrapper)?wrapper:indicator||wrapper,
+      xpNode:action.querySelector('.bottom-panel-pointer-bg .pointer-exp,.pointer-exp'),
+      xpHit:action.querySelector('.exp-bar-wrapper'),
+      ttlNode:action.querySelector('.bottom-panel-pointer-bg .pointer-ttl,.pointer-ttl')};
+  }
+  function makeCoreCard(action){
+    if(coreCard?.parentElement!==action){coreCard?.remove();coreCard=null;}
+    if(!coreCard){
+      coreCard=document.createElement('div');coreCard.setAttribute('data-to-core-card','');coreCard.setAttribute('aria-hidden','true');
+      coreCard.innerHTML='<div class="to-core-health"><span class="to-core-hpfill"></span><span class="to-core-hplabel"></span></div><div class="to-core-meta"><div class="to-core-xp"><span class="to-core-xpfill"></span><span class="to-core-xplabel"></span></div><span class="to-core-ttl"></span></div>';
+      action.append(coreCard);
+    }
+    coreCard.hidden=false;
+    return coreCard;
+  }
+  function nativeValueText(n){return (n?.textContent||'').replace(/\s+/g,' ').trim();}
+  function refreshCoreValues(){
+    const s=coreState;if(!s)return;
+    const source=coreSource(s.action),hp=percentFromText(nativeValueText(source.hpNode)),xp=percentFromText(nativeValueText(source.xpNode));
+    const ttl=nativeValueText(source.ttlNode).slice(0,30);
+    const card=s.card;
+    const put=(sel,value)=>{const n=card.querySelector(sel);if(n&&n.textContent!==value)n.textContent=value;};
+    const set=(key,value)=>{if(card.style.getPropertyValue(key)!==value)card.style.setProperty(key,value);};
+    set('--to-core-health-pct',(hp?.value??0)+'%');set('--to-core-exp-pct',(xp?.value??0)+'%');
+    put('.to-core-hplabel',hp?'Życie  '+hp.label:'Życie —');
+    put('.to-core-xplabel',xp?'EXP '+xp.label:'EXP —');
+    put('.to-core-ttl',ttl||'—');
+    card.toggleAttribute('data-to-core-low',!!hp&&hp.value<=25);
+  }
+  function watchCoreValues(action,retryOnReady=false){
+    if(typeof MutationObserver!=='function')return;
+    coreValueObserver?.disconnect();
+    const source=coreSource(action);
+    coreValueObserver=new MutationObserver(()=>{
+      if(!active)return;
+      if(coreState)refreshCoreValues();
+      else if(retryOnReady&&cfg.coreEnabled){
+        const v=coreSource(action);
+        if(percentFromText(nativeValueText(v.hpNode))&&(percentFromText(nativeValueText(v.xpNode))||action.querySelector('.exp-progress .noexp')))queueLayout();
+      }
+    });
+    for(const n of new Set([source.hpNode,source.xpNode,source.ttlNode].filter(Boolean)))coreValueObserver.observe(n,{characterData:true,childList:true,subtree:true});
+  }
+  function watchCoreGeometry(action,profile){
+    if(typeof ResizeObserver==='function'){
+      const nodes=[profile,action,...action.querySelectorAll(CORE_DISCOVERY)].filter(n=>!n.matches('.hpp,.hp-indicator,.pointer-exp,.pointer-ttl,.usable-slot,.skill-usable-slot'));
+      const signature=n=>[n.offsetWidth,n.offsetHeight,n.getClientRects().length].join('/');
+      const known=new Map(nodes.map(n=>[n,signature(n)]));
+      coreSizeObserver=new ResizeObserver(entries=>{
+        if(!active)return;
+        let change=false;
+        for(const {target:n} of entries){const now=signature(n);if(known.get(n)!==now){known.set(n,now);change=true;}}
+        if(change)queueLayout();
+      });
+      for(const n of known.keys())coreSizeObserver.observe(n);
+    }
+    if(typeof MutationObserver==='function'){
+      const aux=[...action.querySelectorAll('.slots,.skill-usable-slots,.battle-bars-wrapper,.lagmeter')];
+      const shown=new Map(aux.map(n=>[n,visible(n)]));
+      coreStyleObserver=new MutationObserver(records=>{
+        if(!active)return;
+        for(const {target:n} of records){const s=corePositions.get(n);if(!s||!n.isConnected)continue;
+          for(const [k,v] of s.vars)if(n.style.getPropertyValue(k)!==v)n.style.setProperty(k,v);
+        }
+        let change=false;
+        for(const n of aux){const v=visible(n);if(shown.get(n)!==v){shown.set(n,v);change=true;}}
+        if(change)queueLayout();
+      });
+      for(const n of new Set([action,...aux,...corePositions.keys()]))
+        coreStyleObserver.observe(n,{attributes:true,attributeFilter:['style','class','hidden']});
+    }
+  }
+  function coreSlotNodes(action){
+    let eligible=[...action.querySelectorAll('.slots .usable-slot')].filter(n=>visible(n)&&!n.closest('.skill-usable-slots')&&!n.closest(NOT_HUD));
+    if(!eligible.length)eligible=[...action.querySelectorAll('.skill-usable-slots .skill-usable-slot')].filter(n=>visible(n)&&!n.closest(NOT_HUD));
+    return eligible.filter(n=>!eligible.some(m=>m!==n&&m.contains(n))).sort((a,b)=>{
+      const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
+      return x.left-y.left||x.top-y.top;
+    });
+  }
+  function coreMoveComposite(offset){
+    if(!coreState)return;
+    const old=coreState.offset,dx=offset.x-old.x,dy=offset.y-old.y;
+    coreShift(coreState.profile,dx,dy);coreShift(coreState.action,dx,dy);
+    coreState.offset={...offset};
+  }
+  function installCore(){
+    if(!cfg.coreEnabled){clearCore();coreStatus='Core wyłączony — oddzielne panele';return null;}
+    const profile=[...game.querySelectorAll(CORE_PROFILE)].find(visible);
+    const action=[...game.querySelectorAll(CORE_ACTION)].find(n=>n.isConnected&&n.querySelector('.hp-indicator-wrapper,.hp-indicator'));
+    if(!profile||!action){clearCore();coreStatus='Core: oczekiwanie na natywny HUD';return null;}
+    const source=coreSource(action),slots=coreSlotNodes(action);
+    // Keep the original bottom bar whenever the expected native data or
+    // controls are missing (including loading or an unknown client build).
+    if(!source.hpHit||!rendered(source.hpHit)||!percentFromText(nativeValueText(source.hpNode))||!slots.length||(!percentFromText(nativeValueText(source.xpNode))&&!action.querySelector('.exp-progress .noexp'))){
+      clearCore();watchCoreValues(action,true);watchCoreGeometry(action,profile);
+      coreStatus='Core: oczekiwanie na HP, EXP i skróty';return null;
+    }
+    // Never hide a native container which also encloses distinct live
+    // controls: unknown nested-client layouts retain the original HUD.
+    if([source.hpHit,source.xpHit].some(n=>n&&(slots.some(slot=>n.contains(slot))||n.querySelector('.battle-bars-wrapper,.skill-usable-slots,.lagmeter')))){
+      clearCore();watchCoreGeometry(action,profile);coreStatus='Core: zachowano oryginalny HUD (wspólne kontrolki NI)';return null;
+    }
+    const plan=coreLayoutPlan(screenBox(),profile.getBoundingClientRect(),cfg.coreScale,slots.length);
+    try{
+      coreMark(profile,'data-to-core-root','profile');
+      coreMark(action,'data-to-core-root','action');
+      corePlace(profile,plan.profile,'uniform');
+      corePlace(action,rectAt(plan.left,plan.top,0,0),'move');
+      const card=makeCoreCard(action);
+      corePlace(card,plan.meter);
+      // First position tight native shortcut containers, then correct each
+      // real slot to its exact destination. Even a single wide native tray
+      // remains a native parent and retains its delegated handlers.
+      const trays=[...new Set(slots.map(n=>n.closest('.slots,.skill-usable-slots')).filter(Boolean))].filter(n=>!slots.includes(n));
+      for(const tray of trays){
+        const members=slots.map((n,i)=>({n,i})).filter(({n})=>tray.contains(n));
+        const target=coreUnion(members.map(({i})=>plan.slots[i]));
+        const side=members.every(({i})=>i<4)?'left':members.every(({i})=>i>=4&&i<8)?'right':'span';
+        coreMark(tray,'data-to-core-tray',side);
+        if(rendered(tray)&&target)corePlace(tray,target);
+      }
+      slots.forEach((slot,i)=>{coreMark(slot,'data-to-core-slot');corePlace(slot,plan.slots[i]);});
+      // Original HP / EXP / TTL surfaces continue to receive native hover
+      // and click events. Only their old pictures are made transparent.
+      // No assumptions about the hero's server-side data or item requests.
+      const hits=[[source.hpHit,plan.hp],[source.xpHit,plan.xp],[source.xpNode,plan.xp],[source.ttlNode,plan.ttl]];
+      for(const [n,r] of hits)if(n){
+        coreMark(n,'data-to-core-hit');
+        if(rendered(n))corePlace(n,r);
+      }
+      const extra=[];
+      const aux=[...action.querySelectorAll('.skill-usable-slots,.battle-bars-wrapper,.lagmeter')].filter(n=>visible(n)&&!n.contains(source.hpHit)&&!slots.some(s=>n.contains(s)||s.contains(n)));
+      let nextY=Math.max(plan.meter.bottom,...plan.slots.map(r=>r.bottom))+4*plan.scale;
+      // Preserve battle energy/mana, alternate actions and the real lagmeter.
+      for(const n of aux.filter(n=>!aux.some(m=>m!==n&&m.contains(n)))){
+        const native=n.getBoundingClientRect();
+        const scale=Math.min(plan.scale,(plan.width-8)/native.width);
+        const w=native.width*scale,h=native.height*scale;
+        if(n.matches('.lagmeter')){
+          const last=plan.slots[Math.min(7,plan.slots.length-1)];
+          const right=last?.right??plan.meter.right;
+          const wingBottom=last?.bottom??plan.meter.bottom;
+          const fits=wingBottom+3*plan.scale+h<=plan.meter.bottom;
+          corePlace(n,rectAt(right-w,fits?wingBottom+3*plan.scale:nextY,w,h),'uniform');
+          if(!fits)nextY+=h+3*plan.scale;
+        }else{
+          corePlace(n,rectAt((plan.profile.left+plan.profile.right-w)/2,nextY,w,h),'uniform');
+          nextY+=h+3*plan.scale;
+        }
+        extra.push(n);
+      }
+      coreState={profile,action,card,slots,extra,scale:plan.scale,offset:{x:0,y:0}};
+      const b=coreBounds(),saved=cfg.offsets.core;
+      if(!b)throw Error('Niewidoczny Core');
+      if(saved)coreMoveComposite(clampDelta(b,saved.x,saved.y));
+      refreshCoreValues();watchCoreValues(action);watchCoreGeometry(action,profile);
+      coreStatus='Core aktywny · '+Math.round(plan.scale*100)+'%';
+      return [profile,action];
+    }catch(_){
+      clearCore();watchCoreValues(action);watchCoreGeometry(action,profile);
+      coreStatus='Core: zachowano oryginalny HUD (inny układ NI)';
+      return null;
+    }
+  }
+
   function syncLayout() {
     if(!game||!active)return;
     if(itemPointerDown){pendingItemLayout=true;return;}
     ensureNativeMapDropHook();ensureChatMapClickGuard();
     rightStyleObserver?.disconnect();rightInline.clear();
     const oldNodes=[...groups.values()].flat(),oldChat=groups.get('chat')||[];
+    clearCore(false);
     for(const n of oldNodes)if(!oldChat.includes(n))clearMove(n);
     clearModuleAlignment();
     game.querySelectorAll('[data-to-unclip]').forEach(n=>n.removeAttribute('data-to-unclip'));
     const next=new Map(),claimed=[],cache=new Map();
+    const core=installCore();
+    if(core){
+      next.set('core',core);claimed.push(...core);
+      for(const n of core)n.setAttribute('data-to-panel','core');
+    }
     for(const def of GROUPS) {
+      if(def.id==='core'||(core&&(def.id==='profile'||def.id==='action')))continue;
       if(!cache.has(def.selector))cache.set(def.selector,[...game.querySelectorAll(def.selector)].filter(owns));
       let candidates=cache.get(def.selector),controls=[];
       if(def.id==='equipment'){
@@ -1793,6 +2177,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
     rootState();
     markPassThrough();positionLauncher();
     showHandles();positionChatResize();positionBagToggle();
+    const status=shadow?.getElementById('corestatus');if(status)status.textContent=coreStatus;
   }
 
   function markPassThrough(){
@@ -1877,6 +2262,9 @@ input[type=checkbox]{accent-color:#858a93}
 <div class="head"><span>Obsidian <small>v${VERSION}</small></span><button id="close" aria-label="Zamknij">×</button></div>
 <label>Motyw aktywny <input id="enabled" type="checkbox"></label>
 <label>Widoczność tła <input id="opacity" type="range" min="50" max="96"></label>
+<label class="sep">Połączony HUD Core <input id="core-enabled" type="checkbox"></label>
+<label>Rozmiar Core <span id="core-value"></span><input id="core-scale" type="range" min="65" max="135" step="5"></label>
+<small id="corestatus"></small>
 <button id="edit">Przesuwaj panele</button>
 <button id="reset">Przywróć położenie</button>
 <label class="sep">Ukryj ekwipunek <input id="inv" type="checkbox"></label>
@@ -1902,6 +2290,9 @@ input[type=checkbox]{accent-color:#858a93}
     el('enabled').addEventListener('change',e=>{cfg.enabled=e.target.checked;save();applyState();});
     el('opacity').addEventListener('input',e=>{cfg.opacity=Number(e.target.value);document.documentElement.style.setProperty('--to-alpha',String(cfg.opacity/100));});
     el('opacity').addEventListener('change',save);
+    el('core-enabled').addEventListener('change',e=>{cfg.coreEnabled=e.target.checked;save();queueLayout();renderMenu();});
+    el('core-scale').addEventListener('input',e=>{cfg.coreScale=coreScaleSetting(e.target.value);el('core-value').textContent=cfg.coreScale+'%';queueLayout();});
+    el('core-scale').addEventListener('change',save);
     el('edit').addEventListener('click',()=>{editing=!editing;cancelDrag();if(editing)menuOpen=false;renderMenu();showHandles();});
     el('reset').addEventListener('click',resetLayout);
     el('inv').addEventListener('change',e=>{cfg.hideInventory=e.target.checked;save();applyState();queueLayout();});
@@ -1921,6 +2312,9 @@ input[type=checkbox]{accent-color:#858a93}
     controls.hidden=!menuOpen;el('launch').hidden=!cfg.showLauncher&&!editing;
     el('launch').textContent=editing?'✓':'O';el('launch').title=editing?'Zakończ przesuwanie':'Ustawienia Obsidian';el('launch').setAttribute('aria-label',el('launch').title);
     el('enabled').checked=cfg.enabled;el('opacity').value=cfg.opacity;
+    el('core-enabled').checked=cfg.coreEnabled;el('core-scale').value=cfg.coreScale;
+    el('core-scale').disabled=!active||!cfg.coreEnabled;el('core-enabled').disabled=!active;
+    el('core-value').textContent=cfg.coreScale+'%';el('corestatus').textContent=coreStatus;
     el('inv').checked=cfg.hideInventory;el('fold-bags').checked=cfg.collapseBags;el('chat').checked=cfg.hideChat;el('launcher').checked=cfg.showLauncher;
     for(const id of ['opacity','edit','reset','inv','fold-bags','chat','reset-chat'])el(id).disabled=!active;
     el('edit').textContent=editing?'Zakończ przesuwanie':'Przesuwaj panele';
@@ -1932,7 +2326,7 @@ input[type=checkbox]{accent-color:#858a93}
     handleLayer.replaceChildren();
     if(!editing||!active)return;
     for(const def of GROUPS){
-      const nodes=groups.get(def.id),b=nodes&&(RIGHT_PANELS.includes(def.id)?(!cfg.hideInventory&&!(def.id==='inventory'&&cfg.collapseBags)?moduleBounds(def.id,nodes):null):bounds(nodes));
+      const nodes=groups.get(def.id),b=nodes&&(def.id==='core'?coreBounds():RIGHT_PANELS.includes(def.id)?(!cfg.hideInventory&&!(def.id==='inventory'&&cfg.collapseBags)?moduleBounds(def.id,nodes):null):bounds(nodes));
       if(!b)continue;
       const btn=document.createElement('button');btn.className='handle';btn.textContent=def.label;btn.title='Przeciągnij, aby przesunąć panel';
       btn.style.left=Math.max(42,Math.min(innerWidth-42,(b.left+b.right)/2))+'px';
@@ -1945,15 +2339,17 @@ input[type=checkbox]{accent-color:#858a93}
   }
   function beginDrag(e,def,btn) {
     if(!active||!editing||e.button!==0||drag||chatResize||itemPointerDown)return;
-    const nodes=groups.get(def.id),b=nodes&&(RIGHT_PANELS.includes(def.id)?moduleBounds(def.id,nodes):bounds(nodes));
+    const nodes=groups.get(def.id),b=nodes&&(def.id==='core'?coreBounds():RIGHT_PANELS.includes(def.id)?moduleBounds(def.id,nodes):bounds(nodes));
     if(!b)return;
     e.preventDefault();e.stopPropagation();
-    const current=nodes.map(n=>({n,x:parseFloat(n.style.getPropertyValue('--to-x'))||0,y:parseFloat(n.style.getPropertyValue('--to-y'))||0,scale:moveScale(n)}));
-    if(!current.length||current.some(v=>!v.scale))return;
+    const isCore=def.id==='core';
+    if(isCore&&!coreState)return;
+    const current=isCore?[]:nodes.map(n=>({n,x:parseFloat(n.style.getPropertyValue('--to-x'))||0,y:parseFloat(n.style.getPropertyValue('--to-y'))||0,scale:moveScale(n)}));
+    if(!isCore&&(!current.length||current.some(v=>!v.scale)))return;
     // Keep all native branches, including zero-sized wrappers that own
     // absolutely positioned children. Do not require offsetLeft to change.
     if(def.id==='chat')chatStyleObserver?.disconnect();
-    drag={id:def.id,btn,b,startX:e.clientX,startY:e.clientY,current,dx:0,dy:0,pointerId:e.pointerId};
+    drag={id:def.id,btn,b,startX:e.clientX,startY:e.clientY,current,coreStart:isCore?{...coreState.offset}:null,dx:0,dy:0,pointerId:e.pointerId};
     btn.setPointerCapture(e.pointerId);
     btn.addEventListener('pointermove',dragMove);
     btn.addEventListener('pointerup',dragEnd);
@@ -1965,7 +2361,11 @@ input[type=checkbox]{accent-color:#858a93}
     e.preventDefault();e.stopPropagation();
     const d=drag,delta=clampDelta(d.b,e.clientX-d.startX,e.clientY-d.startY);
     d.dx=delta.x;d.dy=delta.y;
-    for(const {n,x,y,scale} of d.current){
+    if(d.id==='core'&&coreState){
+      try{coreMoveComposite({x:d.coreStart.x+delta.x,y:d.coreStart.y+delta.y});}
+      catch(_){cancelDrag();queueLayout();return;}
+    }
+    else for(const {n,x,y,scale} of d.current){
       setMove(n,x+delta.x/scale.x,y+delta.y/scale.y);
     }
     d.btn.style.transform=`translate(calc(-50% + ${d.dx}px),${d.dy}px)`;
@@ -1975,6 +2375,10 @@ input[type=checkbox]{accent-color:#858a93}
     if(!drag||e.pointerId!==drag.pointerId)return;
     e.stopPropagation();
     const d=drag;
+    if(d.id==='core'){
+      if(coreState){cfg.offsets.core={...coreState.offset};save();}
+      cancelDrag();queueLayout();return;
+    }
     // Store actual translated screen pixels (not unclamped persisted offsets).
     const v=d.current[0];
     if(!v){cancelDrag();queueLayout();return;}
@@ -1988,7 +2392,7 @@ input[type=checkbox]{accent-color:#858a93}
     try{if(d.btn.hasPointerCapture(d.pointerId))d.btn.releasePointerCapture(d.pointerId);}catch(_){}
   }
   function resetLayout() {
-    cancelDrag();cancelChatResize();cfg.chatSize=null;cfg.offsets={};cfg.hideInventory=false;cfg.collapseBags=false;cfg.hideChat=false;save();
+    cancelDrag();cancelChatResize();cfg.chatSize=null;cfg.coreScale=100;cfg.offsets={};cfg.hideInventory=false;cfg.collapseBags=false;cfg.hideChat=false;save();
     if(game){applyState();queueLayout();}
   }
 

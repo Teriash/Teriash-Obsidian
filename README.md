@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.6 (alpha)
+# Teriash Obsidian — v0.2.7 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -16,6 +16,22 @@ Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
 `@updateURL` i `@downloadURL` oraz odpowiednio link instalacyjny. Adresy aktualizacji
 w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
+
+## Obsidian Core (domyślny od 0.2.7)
+Połączony pływający HUD w górnej, środkowej części ekranu:
+- Środkowy panel zachowuje prawdziwy profil, poziom, lokalizację, współrzędne,
+  klan, złoto, SŁ i natywne przyciski.
+- Zamiast kuli życia: poziomy czerwony pasek HP z bieżącym procentem,
+  poniżej fioletowy EXP i natywny czas TTL; przy niskim HP delikatne ostrzeżenie.
+- Cztery natywne sloty skrótów po lewej i cztery po prawej. Pozostałe widoczne
+  kontrolki (np. ping i paski walki) zachowane jako dodatkowe elementy Core.
+- Ustawienie **Rozmiar Core** (65–135%, domyślnie 100%) skaluje cały moduł.
+  Jeśli ekran jest zbyt wąski, rozmiar faktyczny może być automatycznie mniejszy.
+- W trybie **Przesuwaj panele** uchwyt „Obsidian Core” przesuwa cały zestaw.
+  Położenie, skala i włączenie Core są zapamiętywane lokalnie.
+- Wyłączenie opcji **Połączony HUD Core** przywraca oddzielne panele z 0.2.6.
+  Skrypt także zachowa poprzedni HUD, jeśli nie rozpozna natywnych kontrolek lub
+  ich geometrii — status w menu informuje o tym.
 
 ## Ustawienia
 - Mała ikona **O** obok górnych lewych widgetów otwiera ustawienia.
@@ -367,3 +383,20 @@ fizycznego przesuwania — wymaga potwierdzenia po instalacji.
   zabezpieczenia kliknięć czatu. Testy lokalne sprawdzają logikę przesunięć,
   zapis trzech niezależnych pozycji, odtworzenie i odczyt obszarów upuszczania
   po przesunięciu. Nie przeprowadzono testów na zalogowanej grze.
+
+
+## Zmiany w v0.2.7
+- Pierwsze wydanie Core, z domyślnym wspólnym HUD-em u góry.
+- Ujednolicony rozmiar oraz osobna, zapamiętywana pozycja całego Core.
+- Procent HP, EXP i czas TTL pobierane z natywnego tekstu gry poprzez
+  obserwację zmian. Skróty, profil, przyciski i oryginalne obszary tooltipów
+  pozostają w ich natywnych hierarchiach DOM. Nie wysyłamy żądań za gracza.
+- Osłona natywnego upuszczania na mapę pozostaje aktywna; dodatkowo
+  wyklucza rzeczywiste widoczne obszary Core, bez blokady pustych fragmentów mapy.
+- Dotychczasowe niezależne pozycje toreb, wyposażenia, statystyk, czatu
+  i pozostałych widgetów pozostają bez zmian.
+- Testy lokalne: składnia JS i symulacja geometrii przy kilku rozdzielczościach,
+  suwaka skali, przesuwania, ponownego odtwarzania pozycji, aktualizacji
+  wartości i przejścia do starego HUD-u. Kod powiększania mapy niezmieniony.
+  Wersja alpha: nie uruchomiono w zalogowanej grze, dlatego wygląd,
+  przeciąganie przedmiotów do skrótów i działanie tooltipów wymagają testu w NI.
