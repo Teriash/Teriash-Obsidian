@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.5 (alpha)
+# Teriash Obsidian — v0.2.6 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -44,7 +44,8 @@ w razie potrzeby można wyłączyć cały motyw.
   kontenery i wolna część prawej kolumny przepuszczają kliknięcia do mapy.
   Rzeczywiste przyciski, sloty, przedmioty i inne kontrolki nadal obsługują mysz.
 - **Torby / ekwipunek:** w trybie przesuwania jeden uchwyt ma przesuwać razem
-  nawigację toreb, siatkę przedmiotów i ich tła, niezależnie od wyposażenia postaci.
+  nawigację toreb, siatkę przedmiotów i ich tła. Wyposażenie postaci oraz statystyki
+  mają własne, niezależne uchwyty i zapamiętywane pozycje.
 
 ## Zakres wersji
 - Przezroczyste tła górnej, dolnej i bocznych belek (bez usuwania kontrolek).
@@ -346,3 +347,23 @@ w kodzie, filtrowanie kliknięć mapy nad czatem oraz regresję handlera upuszcz
 Nie udało się uruchomić lokalnego Chromium (brak pliku wykonywalnego), dlatego
 działanie w zalogowanej grze — zwłaszcza trafianie w pole wpisywania i geometria
 fizycznego przesuwania — wymaga potwierdzenia po instalacji.
+
+
+## Zmiany w v0.2.6
+- Oddzielne uchwyty: „Wyposażenie”, „Statystyki”, „Torby / przedmioty”.
+- Usunięto przestarzały tryb blokady natywnego wyposażenia. Każdy z trzech
+  paneli jest dostępny do przesuwania, gdy jest widoczny.
+- Przesuwanie wykorzystuje wspólne przesunięcie wizualne natywnych elementów
+  (razem z ich rzeczywistymi obszarami interakcji), bez przepinania DOM,
+  zmiany rozmiaru kanwy i wymuszania zmiany offsetLeft/offsetTop.
+  Usunięty walidator fizycznego układu nie cofa już przesunięcia.
+- Główne sloty toreb, siatka, tła i przycisk „Torby” poruszają się razem.
+  Osobne położenia wyposażenia i statystyk zapisują się niezależnie.
+- Dotychczasowe ustawienia czatu, innych widgetów i zapisana pozycja toreb
+  (jeśli nie pochodziła ze starego eksperymentalnego trybu) są zachowane.
+  Przy pierwszym uruchomieniu wyposażenie i statystyki zachowują natywne
+  położenie, jeśli wcześniej były zablokowane.
+- Nie zmieniono dotychczasowej osłony natywnego upuszczania na mapę ani
+  zabezpieczenia kliknięć czatu. Testy lokalne sprawdzają logikę przesunięć,
+  zapis trzech niezależnych pozycji, odtworzenie i odczyt obszarów upuszczania
+  po przesunięciu. Nie przeprowadzono testów na zalogowanej grze.
