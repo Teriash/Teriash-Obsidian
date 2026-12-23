@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.11 (alpha)
+# Teriash Obsidian — v0.2.12 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -17,31 +17,28 @@ Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
 w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
 
-## Zmiany w v0.2.11
-- Zajęte skróty: nakładka pustego slotu nie przechwytuje myszy nad faktycznym
-  przedmiotem. Oryginalny widok przedmiotu pozostaje interaktywny również
-  po naciśnięciu przycisku myszy. Podczas przeciągania natywne odbiorniki
-  upuszczania są przywracane. Nie zmieniono logiki ani żądań gry.
-- Obsługiwane są przedmioty wewnątrz slotów, osobne warstwy przedmiotów
-  i kontenery posiadające natywne powiązanie z przedmiotem. Zajętość
-  odświeża się po zmianie zawartości i zakończeniu przeciągania.
-- EXP: natywny pasek, jego poszczególne części i właściciele tooltipów
-  zachowują interaktywność oraz widoczność dla systemu zdarzeń.
-  Przezroczysta jest jedynie grafika, a pod spodem pozostaje fioletowy
-  pasek Core. Nie generujemy własnych wartości doświadczenia.
-- Jednorazowy przycisk **Diagnostyka skrótów / EXP** w ustawieniach
-  przygotowuje lokalny raport prostokątów, rzeczywistych hitboxów
-  i kolejności warstw. W razie problemu skopiuj zaznaczony raport Ctrl+C
-  i wklej go w rozmowie. Raport nie zawiera nazw postaci, przedmiotów,
-  identyfikatorów przedmiotów ani treści czatu; nie jest nigdzie wysyłany.
-- Zachowano pozostałe poprawki v0.2.10 oraz ustawienia i pełną mapę.
+## Zmiany w v0.2.12 — przywrócenie Core
+- Przywrócono algorytm rozmieszczania górnego połączonego HUD-u, slotów
+  i ich kontenerów z v0.2.10. Nie zmieniono zapisanych pozycji i skali.
+- Brak natywnego EXP (np. na postaci z maksymalnym poziomem), zerowe
+  wymiary lub błąd pozycjonowania tooltipa nie wymagają już wyłączenia
+  całego Core. Błąd opcjonalnej części EXP cofa tylko jej własne zmiany.
+- Zachowano poprawkę hitboxów zajętych skrótów z v0.2.11 jako niezależną
+  korektę wejścia; ewentualny błąd tej korekty nie wyłącza połączonego HUD-u.
+- W ustawieniach pozostaje przycisk **Diagnostyka skrótów / EXP**.
+  Raport działa także jeśli Core nie wystartował: pokazuje etap, problemy
+  opcjonalnych elementów oraz geometrię natywnych skrótów i EXP.
+  W razie problemu skopiuj zaznaczony raport Ctrl+C i wklej w rozmowie.
+  Nie jest wysyłany automatycznie.
+- Opcja **Połączony HUD Core** musi być włączona, aby widzieć górny HUD.
 
-Kontrola składni JavaScript i test symulacyjny: zajęte i puste sloty,
-osobne i zagnieżdżone widoki przedmiotów, ochrona pierwszej klatki
-naciśnięcia, odświeżanie po przeciąganiu i przywracanie natywnych
-znaczników, wyrównanie natywnych właścicieli tooltipów EXP.
-Nie testowano w zalogowanym kliencie Margonem; faktyczne działanie
-tooltipów i przeciągania w używanej wersji NI wymaga weryfikacji.
+Testy: sprawdzono składnię i zgodność geometrii Core i slotów z v0.2.10,
+a także dziewięć symulacji uruchomienia: normalny EXP, zerowy EXP,
+brak natywnego paska, brak etykiety, błąd przesunięcia paska, jego części
+lub tooltipa, błąd obserwatora i korekty hitboxów. We wszystkich
+symulacjach połączony Core pozostawał aktywny. Nie testowano w zalogowanej
+grze; rzeczywiste tooltipy oraz przeciąganie przedmiotów trzeba jeszcze
+sprawdzić w używanej wersji NI.
 
 ## Zmiany w v0.2.10
 - Okresowa natywna zagadka ma pierwszeństwo warstwy nad Obsidian Core.

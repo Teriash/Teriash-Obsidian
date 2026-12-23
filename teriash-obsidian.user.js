@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.11
+// @version      0.2.12
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.11';
+  const VERSION = '0.2.12';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -52,8 +52,8 @@
   const ACTION_PARTS = '.hp-indicator-wrapper,.hp-indicator,.exp-bar-wrapper,.bottom-panel-pointer-bg,.slots,.skill-usable-slots,.lagmeter,.battle-bars-wrapper';
   const RIDDLE_UI = '.riddle-window,.riddle-widget,.riddle-container,.captcha-window,.captcha-widget,.captcha-container,[data-to-riddle-window]';
   const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu,'+RIDDLE_UI;
+  const SHORTCUT_ITEMS = '.usable-item-container,.bottomItem,.usable-item-container .item';
   const SHORTCUT_LIVE = '.bottomItem,.usable-item-container.item,.usable-slot.item,.skill-usable-slot.item,.usable-item-container .item,.usable-slot .item,.skill-usable-slot .item';
-  const SHORTCUT_ITEMS = '.usable-item-container,'+SHORTCUT_LIVE;
   const DRAG_HELPER = '.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item';
   const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,panelLayoutVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null,coreEnabled:true,coreScale:100,dockEnabled:true,dockScale:100,dockOpacity:88,dockFolded:{}};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
@@ -891,6 +891,10 @@ html.to-active body .game-window-positioner :is([data-to-core-slot],[data-to-cor
   z-index:4!important;
 }
 html.to-active .game-window-positioner [data-to-core-hit][data-to-unclip]:not([data-to-core-hit="xp"]) {overflow:hidden!important;}
+html.to-active body .game-window-positioner [data-to-core-xp-unavailable][data-to-core-xp-unavailable],
+html.to-active body .game-window-positioner [data-to-core-xp-unavailable][data-to-core-xp-unavailable] * {
+  opacity:0!important;pointer-events:none!important;
+}
 html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-pointer-shell] {pointer-events:none!important;}
 html.to-active .game-window-positioner [data-to-core-pointer-shell] {background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
 html.to-active .game-window-positioner [data-to-core-currency-shell] {
@@ -2650,25 +2654,60 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     // native parent and geometry with the same scaling.
     return (progress.length?progress:descendants).filter((n,_,all)=>!all.some(m=>m!==n&&m.contains(n)));
   }
+  const coreIssues=[];
+  let coreInstallStage='oczekiwanie';
+  function noteCoreIssue(issue){if(!coreIssues.includes(issue))coreIssues.push(issue);}
+  function tryCorePart(label,work){
+    const positions=new Set(corePositions.keys());
+    const marks=new Map([...coreMarks].map(([n,keys])=>[n,new Set(keys)]));
+    const unclip=new Set(coreUnclip);
+    try{work();return true;}
+    catch(_){
+      // These optional parts only move their own new native nodes. Remove
+      // any partially applied transforms/markers, leaving required HUD
+      // elements, settings and the native game's state untouched.
+      for(const n of [...corePositions.keys()])if(!positions.has(n)){
+        for(const k of CORE_KEYS)n.style.removeProperty(k);
+        corePositions.delete(n);
+      }
+      for(const [n,keys] of [...coreMarks]){
+        const before=marks.get(n);
+        for(const key of [...keys])if(!before?.has(key)){n.removeAttribute(key);keys.delete(key);}
+        if(!keys.size)coreMarks.delete(n);
+      }
+      for(const n of [...coreUnclip])if(!unclip.has(n)){n.removeAttribute('data-to-unclip');coreUnclip.delete(n);}
+      noteCoreIssue(label);return false;
+    }
+  }
   function placeCoreExperience(source,hits,target){
     const shell=source.xpHit;
-    if(source.xpNode&&source.xpNode!==shell&&!source.xpNode.contains(shell))coreMark(source.xpNode,'data-to-core-xp-label');
-    if(!shell||!coreMeasurable(shell))throw Error('Brak natywnego paska EXP');
-    corePlace(shell,target);
-    coreMark(shell,'data-to-core-xp-native');coreMark(shell,'data-to-core-hit','xp');
-    const ordered=hits.map(n=>({n,r:n.getBoundingClientRect()})).sort((a,b)=>a.r.left-b.r.left);
+    if(source.xpNode&&source.xpNode!==shell&&(!shell||!source.xpNode.contains(shell)))coreMark(source.xpNode,'data-to-core-xp-label');
+    // Max-level characters (and the loading frames between characters)
+    // can expose a hidden or zero-size native XP wrapper. The Core's
+    // visual EXP meter still works with the native percentage/placeholder.
+    if(!shell||!coreMeasurable(shell)||getComputedStyle(shell).visibility==='hidden'){
+      if(shell)coreMark(shell,'data-to-core-xp-unavailable');
+      noteCoreIssue('EXP: brak widocznego natywnego paska');
+      return;
+    }
+    const ok=tryCorePart('EXP: niezgodna geometria natywnego paska',()=>{
+      corePlace(shell,target);
+      coreMark(shell,'data-to-core-xp-native');coreMark(shell,'data-to-core-hit','xp');
+    });
+    if(!ok){coreMark(shell,'data-to-core-xp-unavailable');return;}
+    const ordered=hits.filter(coreMeasurable).map(n=>({n,r:n.getBoundingClientRect()})).sort((a,b)=>a.r.left-b.r.left);
     const total=ordered.reduce((v,a)=>v+Math.max(1,a.r.width),0);
     let offset=0;
     for(const {n,r} of ordered){
       const w=target.width*Math.max(1,r.width)/total,part=rectAt(target.left+offset,target.top,w,target.height);
-      corePlace(n,part);
-      coreMark(n,'data-to-core-hit','xp');
-      // Keep native tip binding on its original DOM node. If the owner
-      // is a separate narrow overlay inside a progress half, align that
-      // owner with the visible half instead of exposing an empty shell.
-      const nativeTip='[tip-id],[data-tip-type]';
-      if(n.matches(nativeTip))coreMark(n,'data-to-core-xp-owner');
-      else{
+      offset+=w;
+      const moved=tryCorePart('EXP: zachowano natywną część paska',()=>{
+        corePlace(n,part);coreMark(n,'data-to-core-hit','xp');
+      });
+      if(!moved)continue;
+      tryCorePart('EXP: zachowano natywny właściciel tooltipa',()=>{
+        const nativeTip='[tip-id],[data-tip-type]';
+        if(n.matches(nativeTip)){coreMark(n,'data-to-core-xp-owner');return;}
         const owners=[...n.querySelectorAll(nativeTip)].filter(m=>coreMeasurable(m)&&visible(m)&&!m.closest('.pointer-exp,.pointer-ttl,.tip-wrapper'));
         const actual=owners.filter(m=>!owners.some(other=>other!==m&&other.contains(m)));
         if(actual.length===1){
@@ -2676,8 +2715,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
           if(o.width<part.width*.9||o.height<part.height*.9||Math.abs(o.left-part.left)>2||Math.abs(o.top-part.top)>2)corePlace(owner,part);
           coreMark(owner,'data-to-core-xp-owner');
         }else for(const owner of actual)coreMark(owner,'data-to-core-xp-owner');
-      }
-      offset+=w;
+      });
     }
   }
   function makeCoreCard(action){
@@ -2713,7 +2751,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       if(coreState)refreshCoreValues();
       else if(retryOnReady&&cfg.coreEnabled){
         const v=coreSource(action);
-        if(percentFromText(nativeValueText(v.hpNode))&&(percentFromText(nativeValueText(v.xpNode))||action.querySelector('.exp-progress .noexp')))queueLayout();
+        if(percentFromText(nativeValueText(v.hpNode)))queueLayout();
       }
     });
     for(const n of new Set([source.hpNode,source.xpNode,source.ttlNode].filter(Boolean)))coreValueObserver.observe(n,{characterData:true,childList:true,subtree:true});
@@ -2809,14 +2847,10 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         const scaleX=dest.width/slotNow.width,scaleY=dest.height/slotNow.height;
         corePlace(e.unit,rectAt(dest.left+(initial.left-slotNow.left)*scaleX,dest.top+(initial.top-slotNow.top)*scaleY,initial.width*scaleX,initial.height*scaleY));
         coreMark(e.unit,'data-to-core-slot-unit');
-      }else {
-        const r=e.n.getBoundingClientRect();
-        if(Math.abs(r.left-dest.left)>1||Math.abs(r.top-dest.top)>1||Math.abs(r.width-dest.width)>1||Math.abs(r.height-dest.height)>1)corePlace(e.n,dest);
-      }
+      }else corePlace(e.n,dest);
       coreMark(e.n,'data-to-core-slot');
       for(const {n,r} of e.hosts){
-        const destHost=relative(r),current=n.getBoundingClientRect();
-        if(Math.abs(current.left-destHost.left)>1||Math.abs(current.top-destHost.top)>1||Math.abs(current.width-destHost.width)>1||Math.abs(current.height-destHost.height)>1)corePlace(n,destHost);
+        corePlace(n,relative(r));
         coreMark(n,'data-to-core-item-host');
         const plane=n.parentElement?.closest('.usable-item-container');
         if(plane&&!entries.some(e=>e.unit.contains(plane)||plane.contains(e.unit)))coreMark(plane,'data-to-core-item-plane');
@@ -2910,7 +2944,11 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
   function queueShortcutHits(){
     if(!active||!coreState)return;
     if(itemPointerDown){shortcutHitsPending=true;return;}
-    if(!shortcutHitFrame)shortcutHitFrame=requestAnimationFrame(()=>{shortcutHitFrame=0;refreshCoreShortcutHits();});
+    if(!shortcutHitFrame)shortcutHitFrame=requestAnimationFrame(()=>{shortcutHitFrame=0;safeRefreshCoreShortcutHits();});
+  }
+  function safeRefreshCoreShortcutHits(){
+    try{refreshCoreShortcutHits();}
+    catch(_){clearShortcutHits();noteCoreIssue('skróty: nie udało się wyrównać hitboxów');}
   }
   function coreMoveComposite(offset){
     if(!coreState)return;
@@ -2919,6 +2957,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     coreState.offset={...offset};
   }
   function installCore(){
+    coreIssues.length=0;coreInstallStage='start';
     if(!cfg.coreEnabled){clearCore();coreStatus='Core wyłączony — oddzielne panele';return null;}
     const profile=[...game.querySelectorAll(CORE_PROFILE)].find(visible);
     const action=[...game.querySelectorAll(CORE_ACTION)].find(n=>n.isConnected&&n.querySelector('.hp-indicator-wrapper,.hp-indicator'));
@@ -2926,16 +2965,17 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     const source=coreSource(action),slots=coreSlotNodes(action);
     // Keep the original bottom bar whenever the expected native data or
     // controls are missing (including loading or an unknown client build).
-    if(!source.hpHit||!source.xpHit||!rendered(source.hpHit)||!percentFromText(nativeValueText(source.hpNode))||!slots.length||(!percentFromText(nativeValueText(source.xpNode))&&!action.querySelector('.exp-progress .noexp'))){
+    if(!source.hpHit||!rendered(source.hpHit)||!percentFromText(nativeValueText(source.hpNode))||!slots.length){
       clearCore();watchCoreValues(action,true);watchCoreGeometry(action,profile);
-      coreStatus='Core: oczekiwanie na HP, EXP i skróty';return null;
+      coreStatus='Core: oczekiwanie na HP i skróty';return null;
     }
     // Never hide a native container which also encloses distinct live
     // controls: unknown nested-client layouts retain the original HUD.
     if([source.hpHit,source.xpHit].some(n=>n&&(slots.some(slot=>n.contains(slot))||n.querySelector('.battle-bars-wrapper,.skill-usable-slots,.lagmeter')))){
       clearCore();watchCoreGeometry(action,profile);coreStatus='Core: zachowano oryginalny HUD (wspólne kontrolki NI)';return null;
     }
-    const fields=coreProfileFields(profile),shortcutPlan=coreShortcutPlan(action,slots),xpHits=coreExperienceHits(source);
+    const fields=coreProfileFields(profile),shortcutPlan=coreShortcutPlan(action,slots);
+    let xpHits=[];try{xpHits=coreExperienceHits(source);}catch(_){noteCoreIssue('EXP: nie rozpoznano natywnego paska');}
     if(shortcutPlan.unresolved.length){
       clearCore();watchCoreValues(action);watchCoreGeometry(action,profile);
       coreStatus='Core: zachowano oryginalny HUD (nierozpoznana warstwa skrótów NI)';return null;
@@ -2943,7 +2983,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     const pings=coreNativePings().filter(visible);
     const plan=coreLayoutPlan(screenBox(),profile.getBoundingClientRect(),cfg.coreScale,slots.length);
     try{
-      coreMark(profile,'data-to-core-root','profile');
+      coreInstallStage='profil';coreMark(profile,'data-to-core-root','profile');
       coreMark(action,'data-to-core-root','action');
       corePlace(profile,plan.profile,'uniform');
       coreArrangeProfile(fields,plan.profile);
@@ -2953,26 +2993,38 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       // First position tight native shortcut containers, then correct each
       // real slot to its exact destination. Even a single wide native tray
       // remains a native parent and retains its delegated handlers.
+      coreInstallStage='skróty';
       const trays=[...new Set(slots.map(n=>n.closest('.slots,.skill-usable-slots')).filter(Boolean))].filter(n=>!slots.includes(n));
       for(const tray of trays){
         const members=slots.map((n,i)=>({n,i})).filter(({n})=>tray.contains(n));
         const target=coreUnion(members.map(({i})=>plan.slots[i]));
         const side=members.every(({i})=>i<4)?'left':members.every(({i})=>i>=4&&i<8)?'right':'span';
         coreMark(tray,'data-to-core-tray',side);
-        if(rendered(tray)&&target&&side!=='span')corePlace(tray,target);
-        else if(side==='span')coreMark(tray,'data-to-unclip');
+        if(rendered(tray)&&target)corePlace(tray,target);
       }
       const shortcuts=placeCoreShortcuts(shortcutPlan.entries,plan,action,profile);
       // Original HP / EXP / TTL surfaces continue to receive native hover
       // and click events. Only their old pictures are made transparent.
       // No assumptions about the hero's server-side data or item requests.
-      for(const shell of action.querySelectorAll('.bottom-panel-pointer-bg'))if(!shell.contains(source.xpHit))coreMark(shell,'data-to-core-pointer-shell');
-      const hits=[[source.hpHit,plan.hp,'hp'],[source.ttlNode,plan.ttl,'ttl']];
-      for(const [n,r,role] of hits)if(n){
-        if(coreMeasurable(n))corePlace(n,r);
-        coreMark(n,'data-to-core-hit',role);
+      coreInstallStage='HP';
+      for(const shell of action.querySelectorAll('.bottom-panel-pointer-bg'))if(!source.xpHit||!shell.contains(source.xpHit))coreMark(shell,'data-to-core-pointer-shell');
+      if(coreMeasurable(source.hpHit))corePlace(source.hpHit,plan.hp);
+      coreMark(source.hpHit,'data-to-core-hit','hp');
+      if(source.ttlNode){
+        tryCorePart('TTL: niezgodna geometria',()=>{
+          if(coreMeasurable(source.ttlNode))corePlace(source.ttlNode,plan.ttl);
+          coreMark(source.ttlNode,'data-to-core-hit','ttl');
+        });
+        if(!source.ttlNode.hasAttribute('data-to-core-hit'))coreMark(source.ttlNode,'data-to-core-hit','ttl');
       }
-      placeCoreExperience(source,xpHits,card.querySelector('.to-core-xp').getBoundingClientRect());
+      coreInstallStage='EXP (opcjonalny)';
+      // Even an unexpected exception from XP must not reach the outer
+      // installCore catch and restore the old health orb.
+      const xpOK=tryCorePart('EXP: zachowano wizualny pasek Core',()=>placeCoreExperience(source,xpHits,card.querySelector('.to-core-xp').getBoundingClientRect()));
+      if(!xpOK){
+        if(source.xpHit)coreMark(source.xpHit,'data-to-core-xp-unavailable');
+        if(source.xpNode&&source.xpNode!==source.xpHit&&(!source.xpHit||!source.xpNode.contains(source.xpHit)))coreMark(source.xpNode,'data-to-core-xp-label');
+      }
       const extra=[...shortcuts.extra],roots=[profile,action,...shortcuts.roots];
       // The lagmeter is often a sibling of the bottom action root in NI.
       // Move the real ping indicator to its own reserved area in the meter.
@@ -2994,6 +3046,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
           ping.removeAttribute('data-to-core-pos');
         }
       }
+      coreInstallStage='dodatkowe kontrolki';
       const aux=[...action.querySelectorAll('.skill-usable-slots,.battle-bars-wrapper')].filter(n=>visible(n)&&!n.contains(source.hpHit)&&!slots.some(s=>n.contains(s)||s.contains(n)));
       let nextY=Math.max(plan.meter.bottom,...plan.slots.map(r=>r.bottom))+4*plan.scale;
       // Preserve battle energy/mana, alternate actions and the real lagmeter.
@@ -3001,20 +3054,27 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         const native=n.getBoundingClientRect();
         const scale=Math.min(plan.scale,(plan.width-8)/native.width);
         const w=native.width*scale,h=native.height*scale;
-        corePlace(n,rectAt((plan.profile.left+plan.profile.right-w)/2,nextY,w,h),'uniform');
-        nextY+=h+3*plan.scale;
-        extra.push(n);
+        if(tryCorePart('Dodatkowa kontrolka: zachowano pozycję natywną',()=>corePlace(n,rectAt((plan.profile.left+plan.profile.right-w)/2,nextY,w,h),'uniform'))){
+          nextY+=h+3*plan.scale;extra.push(n);
+        }
       }
-      coreState={profile,action,card,slots,extra,roots,fields,source,scale:plan.scale,offset:{x:0,y:0}};
+      coreInstallStage='zapis układu';coreState={profile,action,card,slots,extra,roots,fields,source,scale:plan.scale,offset:{x:0,y:0}};
       const b=coreBounds(),saved=cfg.offsets.core;
       if(!b)throw Error('Niewidoczny Core');
       if(saved)coreMoveComposite(clampDelta(b,saved.x,saved.y));
-      refreshCoreValues();refreshCoreShortcutHits();watchCoreValues(action);watchCoreGeometry(action,profile);watchCoreTips();
-      coreStatus='Core aktywny · '+Math.round(plan.scale*100)+'%';
+      coreStatus='Core aktywny · '+Math.round(plan.scale*100)+'%';coreInstallStage='aktywny';
+      try{refreshCoreValues();}catch(_){noteCoreIssue('odświeżanie wartości');}
+      safeRefreshCoreShortcutHits();
+      // Observers and tooltip corrections are optional, not part of the
+      // geometry contract. An observer fault must not discard the HUD.
+      try{watchCoreValues(action);}catch(_){noteCoreIssue('odświeżanie wartości');}
+      try{watchCoreGeometry(action,profile);}catch(_){noteCoreIssue('obserwacja rozmiaru');}
+      try{watchCoreTips();}catch(_){noteCoreIssue('obserwacja tooltipów');}
       return roots;
     }catch(_){
       clearCore();watchCoreValues(action);watchCoreGeometry(action,profile);
-      coreStatus='Core: zachowano oryginalny HUD (inny układ NI)';
+      noteCoreIssue('przerwano etap: '+coreInstallStage);
+      coreStatus='Core: zachowano oryginalny HUD ('+coreInstallStage+')';
       return null;
     }
   }
@@ -3150,7 +3210,6 @@ button[hidden]{display:none}
 
   function coreDiagnostics(){
     const s=coreState;
-    if(!s)return JSON.stringify({version:VERSION,core:coreStatus},null,2);
     const describe=n=>{
       if(!n?.isConnected)return null;
       const r=n.getBoundingClientRect(),c=getComputedStyle(n);
@@ -3167,14 +3226,17 @@ button[hidden]{display:none}
     };
     const at=(x,y)=>document.elementsFromPoint(x,y).filter(n=>game.contains(n)).slice(0,7).map(describe);
     const sample=n=>{const r=n.getBoundingClientRect();return at(r.left+r.width/2,r.top+r.height/2);};
-    const items=liveShortcutItems(s);
-    const slots=s.slots.map((n,i)=>({slot:i+1,node:describe(n),center:sample(n),
+    const action=s?.action||game?.querySelector(CORE_ACTION),source=s?.source||(action?coreSource(action):null);
+    if(!action)return JSON.stringify({version:VERSION,core:coreStatus,stage:coreInstallStage,issues:coreIssues},null,2);
+    const nativeState=s||{action,slots:coreSlotNodes(action),extra:[]};
+    const items=liveShortcutItems(nativeState);
+    const slots=nativeState.slots.map((n,i)=>({slot:i+1,node:describe(n),center:sample(n),
       items:items.filter(m=>shortcutOverlap(m.getBoundingClientRect(),n.getBoundingClientRect())>0).map(m=>({node:describe(m),parents:ancestors(m),center:sample(m)}))}));
-    const xp=s.card.querySelector('.to-core-xp'),r=xp.getBoundingClientRect();
-    const xpNodes=[s.source.xpHit,...s.source.xpHit.querySelectorAll('.exp-progress,.progress,.overlay,[tip-id],[data-tip-type]')].slice(0,24);
-    return JSON.stringify({version:VERSION,core:coreStatus,slots,experience:{
-      visual:describe(xp),native:xpNodes.map(describe),parents:ancestors(s.source.xpHit),
-      samples:[.15,.5,.85].map(v=>at(r.left+r.width*v,r.top+r.height/2))}},null,2);
+    const xp=s?.card?.querySelector('.to-core-xp'),sampleNode=xp||source?.xpHit,r=sampleNode?.getBoundingClientRect();
+    const xpNodes=source?.xpHit?[source.xpHit,...source.xpHit.querySelectorAll('.exp-progress,.progress,.overlay,[tip-id],[data-tip-type]')].slice(0,24):[];
+    return JSON.stringify({version:VERSION,core:coreStatus,stage:coreInstallStage,issues:[...coreIssues],slots,experience:{
+      visual:describe(xp),native:xpNodes.map(describe),label:describe(source?.xpNode),parents:ancestors(source?.xpHit),
+      samples:r&&r.width>0&&r.height>0?[.15,.5,.85].map(v=>at(r.left+r.width*v,r.top+r.height/2)):[]}},null,2);
   }
   function showCoreDiagnostics(){
     if(!shadow||!game)return;
