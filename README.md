@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.15 (alpha)
+# Teriash Obsidian — v0.2.17 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -18,6 +18,65 @@ wskazywały na nieprawidłową nazwę repozytorium. Zainstaluj v0.2.15 ręcznie
 z powyższego linku, aby naprawić również zapisane metadane aktualizacji.
 Kolejne wersje publikuj pod identyczną nazwą pliku, zwiększając numer
 `@version`. W Tampermonkey pozostaw włączone sprawdzanie aktualizacji.
+
+## Zmiany w v0.2.17 — natywne ograniczenia kamery
+- Zastąpiono eksperymentalne przesuwanie warstwy CSS mechanizmem opartym na
+  funkcji NI `updateCanvasSizeMinMaxWHClipOffset` z raportu diagnostycznego.
+  Canvas, jego rozmiar i układ paneli pozostają nieruchome.
+- Po wykonaniu oryginalnego przeliczenia silnika rozszerzany jest wyłącznie
+  widok przy rzeczywistej krawędzi mapy. Jednocześnie aktualizowane są
+  natywny offset, granice widocznego obszaru i źródłowy prostokąt rysowania
+  zwracany przez `getClip()`. Jeżeli natywny obszar przycinania obiektów
+  ma potwierdzone współrzędne świata, również jest dopasowywany.
+- Uwzględniono raport: mapa 50 × 50, widok 972 × 832, limit w prawo 628 px.
+  Przy testowym marginesie 280 px offset kamery dochodzi do 908 px.
+  Nie jest modyfikowana wielkość mapy, pozycja bohatera ani ruch sieciowy.
+- Funkcja używa istniejącej opcji **Margines kamery (test)**. W tej wersji
+  działa wyłącznie przy natywnym zoomie mapy 1×. Na osi, na której cała mapa
+  jest mniejsza od widoku, zachowuje centrowanie NI. Wyłączenie funkcji
+  usuwa przechwycenie metody i przywraca natywne parametry.
+- Pomiary widgetów są buforowane. Przeliczenie kamery następuje w natywnym
+  cyklu aktualizacji; nie dodano osobnej pętli rysowania, żadnej nakładki
+  ani nowych obsług kliknięć i przeciągania przedmiotów.
+- Kontrola zgodności offsetu i współrzędnych kliknięć przy pierwszym
+  przesunięciu; w razie niezgodności przywracany jest natywny widok.
+  Stan można odczytać z atrybutu `data-to-camera-state` na
+  `.game-window-positioner` (np. `ready`, `active`,
+  `native-validation-failed`, `map-zoom-not-1`).
+
+Testy symulacyjne: odtworzono podane parametry, 4 krawędzie, narożnik,
+środek, płynne aktualizacje bez kumulacji offsetu, blokadę dodatkowego
+przesunięcia podczas gestu, małe mapy, inny zoom i cofnięcie przy
+niezgodnej konwersji. Kod obsługi przedmiotów i Core nie został zmieniony.
+Nie uruchamiano zalogowanego klienta NI — zgodność rysowania, dodatków
+modyfikujących mapę oraz interakcji należy sprawdzić w grze.
+
+## Zmiany w v0.2.16 — margines kamery (test)
+- Nowa, domyślnie włączona opcja **Margines kamery (test)** w ustawieniach.
+  Przy krawędzi mapy przesuwa rzeczywisty natywny obszar mapy, odsłaniając
+  przejścia i postacie zasłaniane przez pływające panele. Pozostawia
+  grafitowe tło w odsłoniętym obszarze poza mapą.
+- Uwzględnia rzeczywiste położenie wyposażenia, toreb, statystyk, czatu,
+  minimapy, Core i narożnych widgetów. Obsługuje cztery krawędzie.
+- Panele nie zmieniają położenia. Margines wraca do zera po oddaleniu
+  bohatera od krawędzi. Nie przesuwa kamery podczas gestu myszą,
+  przeciągania przedmiotu ani edycji widgetów.
+- Nie nadpisuje danych mapy, współrzędnych postaci, offsetu silnika,
+  rozdzielczości canvasu ani obsługi ruchu, przedmiotów i walki.
+  Nie wysyła żądań do serwera. Korzysta z natywnej transformacji
+  współrzędnych, weryfikowanej przed i po zmianie. Jeśli klient nie
+  udostępnia zgodnej geometrii, pozostaje zwykła kamera.
+- Jeden lekki timer sprawdza pozycję co 250 ms; pomiary DOM wykonywane
+  są tylko po zmianie pozycji, geometrii widgetów, zoomu lub mapy.
+- Wyłączenie opcji, zmiana rozmiaru okna i wyłączenie motywu przywracają
+  oryginalną pozycję mapy przed ewentualnym natywnym resize.
+
+Testy: cztery krawędzie, narożnik, środek mapy, mała mapa, granica poza
+widokiem, marginesy widgetów, weryfikacja natywnej konwersji współrzędnych,
+cofnięcie przy nieprawidłowym przesunięciu / rozmiarze i sytuacja, gdy
+mapa jest już pełnoekranowa. Testy są symulacjami, nie testem zalogowanej
+gry. Najpierw sprawdź prawą krawędź, kliknięcia w odsłonięte przejście
+oraz przekładanie przedmiotów. W przypadku niezgodności wyłącz opcję.
 
 ## Zmiany w v0.2.15 — adresy aktualizacji
 - Poprawiono `@homepageURL`, `@updateURL` i `@downloadURL` na faktyczne
