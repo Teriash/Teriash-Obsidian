@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.9
+// @version      0.2.10
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.9';
+  const VERSION = '0.2.10';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -50,7 +50,10 @@
   ];
   const GROUP_SELECTOR = [...new Set(GROUPS.map(g=>g.selector))].join(',');
   const ACTION_PARTS = '.hp-indicator-wrapper,.hp-indicator,.exp-bar-wrapper,.bottom-panel-pointer-bg,.slots,.skill-usable-slots,.lagmeter,.battle-bars-wrapper';
-  const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu';
+  const RIDDLE_UI = '.riddle-window,.riddle-widget,.riddle-container,.captcha-window,.captcha-widget,.captcha-container,[data-to-riddle-window]';
+  const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu,'+RIDDLE_UI;
+  const SHORTCUT_ITEMS = '.usable-item-container,.bottomItem,.usable-item-container .item';
+  const DRAG_HELPER = '.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item';
   const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,panelLayoutVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null,coreEnabled:true,coreScale:100,dockEnabled:true,dockScale:100,dockOpacity:88,dockFolded:{}};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
   let cfg = readSettings(), editing = false, game = null, gameCanvas = null, active = false;
@@ -760,6 +763,37 @@ html.to-active body .game-window-positioner [data-to-grid-skin] :is(.interface-e
 html.to-active body .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper):not([data-to-bag-grid]) {
   background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;
 }
+/* Decorative inventory layers must never steal a real item hit.
+   Only verified backing nodes get this marker. Native drop receivers,
+   item clip/scroll containers and item graphics stay intact. */
+html.to-active body .game-window-positioner [data-to-inventory-decor-hit],
+html.to-active body .game-window-positioner [data-to-inventory-decor-hit] :is(.slot,.item-slot,.interface-element-one-item-slot,.interface-element-one-item-slot-background-to-repeat):not(:has(.item)):not([tip-id]):not([data-tip-type]),
+html.to-active body .game-window-positioner [data-to-inventory-decor-hit]::before,
+html.to-active body .game-window-positioner [data-to-inventory-decor-hit]::after,
+html.to-active body .game-window-positioner [data-to-grid-clear]::before,
+html.to-active body .game-window-positioner [data-to-grid-clear]::after,
+html.to-active body .game-window-positioner [data-to-grid-skin]::before,
+html.to-active body .game-window-positioner [data-to-grid-skin]::after {
+  pointer-events:none!important;
+}
+html.to-active:not(.to-hide-inv):not(.to-collapse-bags):not(.to-item-hold) body .game-window-positioner :is(.inventory_wrapper,.inventory-wrapper,.inventory-grid,[data-to-inventory-items]) .item:not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item) *):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)) {
+  pointer-events:auto!important;
+}
+html.to-active body .game-window-positioner [data-to-inventory-items] {
+  z-index:2!important;
+}
+/* Layer only the native periodic challenge above floating HUD elements.
+   Its position, visibility, controls and interaction remain native. */
+html.to-active body .game-window-positioner [data-to-riddle-front] {
+  z-index:2147482000!important;
+}
+html.to-active body .game-window-positioner [data-to-riddle-front="static"] {
+  position:relative!important;
+}
+html.to-active body .game-window-positioner [data-to-riddle-window] {
+  pointer-events:auto!important;
+}
+
 /* Native tooltips already stack above the interface-layer. In clients
    where a tooltip layer is directly inside it, keep that layer above the
    small bag-switch host (z-index 1), without touching tooltip positioning. */
@@ -769,7 +803,7 @@ html.to-active .game-window-positioner .interface-layer > :is(.tip-layer,.sticky
 
 /* Obsidian Core: original profile and shortcuts remain in their native
    ancestors. Only the two live meters are painted by the theme. */
-html.to-active .game-window-positioner [data-to-core-pos] {
+html.to-active .game-window-positioner [data-to-core-pos]:not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)) {
   translate:calc(var(--to-core-bx,0px) + var(--to-core-x,0px)) calc(var(--to-core-by,0px) + var(--to-core-y,0px)) var(--to-core-bz,0px)!important;
   scale:var(--to-core-sx,1) var(--to-core-sy,1)!important;
   transform-origin:top left!important;
@@ -797,6 +831,35 @@ html.to-active .game-window-positioner [data-to-core-hit] {
   opacity:0!important;
   clip-path:inset(0)!important;
   overflow:hidden!important;
+}
+/* The percentage label is a value source, not the detailed native EXP
+   tooltip owner. The native progress bars alone receive XP hover. */
+html.to-active body .game-window-positioner [data-to-core-xp-label][data-to-core-xp-label],
+html.to-active body .game-window-positioner [data-to-core-xp-label][data-to-core-xp-label] * {
+  opacity:0!important;pointer-events:none!important;
+}
+html.to-active body .game-window-positioner [data-to-core-xp-shell] {
+  opacity:0!important;pointer-events:none!important;
+  overflow:visible!important;
+}
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-hit="xp"] {
+  pointer-events:auto!important;
+}
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-plane] {
+  pointer-events:none!important;
+}
+html.to-active body .game-window-positioner [data-to-core-item-plane] {
+  z-index:4!important;
+}
+/* Keep the actual shortcut item and the native blank slot in the same
+   place and allow real item hover/drag instead of the empty-slot hint. */
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-host]:not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)),
+html.to-active:not(.to-item-hold) body .game-window-positioner :is([data-to-core-slot],[data-to-core-slot-unit],[data-to-core-item-host]) :is(.usable-item-container,.bottomItem,.item):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item) *) {
+  pointer-events:auto!important;
+}
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-host],
+html.to-active:not(.to-item-hold) body .game-window-positioner :is([data-to-core-slot],[data-to-core-slot-unit],[data-to-core-item-host]) :is(.bottomItem,.usable-item-container) {
+  z-index:4!important;
 }
 html.to-active .game-window-positioner [data-to-core-hit][data-to-unclip] {overflow:hidden!important;}
 html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-pointer-shell] {pointer-events:none!important;}
@@ -966,10 +1029,84 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
   const DIALOG_TITLES=/^(Wiadomość|Wylogowywanie|Przelogowywanie|Potwierdzenie|Uwaga|Komunikat)(?:\s|$)/i;
   const LARGE_WINDOWS='.settings-window,.clan,.skills-window,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.shop-wrapper,.craft-window,.mail-window,.mails-window,.premium-panel,.matchmaking-panel,.world-window,.tasks-window';
   function windowOwner(n){return n.closest('.border-window')||n.closest('.interface-element-border-window-frame');}
+  const RIDDLE_TITLE=/^(?:Rozwiąż zagadkę|Zagadka)(?:\s|$)/i;
+  const RIDDLE_WIDGET_LABEL=/^(?:Rozwiąż zagadkę(?:[!.:]|$)|Zagadka pojawi się za:)/i;
+  const riddleWindows=new Set(),riddleFronts=new Set();
+  function markRiddleWindow(n){
+    if(!n?.isConnected||!game?.contains(n)||n.matches('.positioner,.interface-layer,.layer,.hud-container,.bottom-panel-of-bottom-positioner'))return;
+    if(riddleWindows.has(n))return;
+    n.setAttribute('data-to-riddle-window','');riddleWindows.add(n);
+    refreshRiddleFront();
+    if([...dockStates.values()].some(d=>d.nodes.some(button=>n.contains(button))))queueLayout();
+  }
+  function clearRiddleFront(){
+    for(const n of riddleFronts)n.removeAttribute('data-to-riddle-front');
+    riddleFronts.clear();
+  }
+  function clearRiddleWindows(){
+    clearRiddleFront();
+    for(const n of riddleWindows)n.removeAttribute('data-to-riddle-window');
+    riddleWindows.clear();
+  }
+  function isStackingContext(n){
+    const c=getComputedStyle(n);
+    return c.zIndex!=='auto'&&c.zIndex!==''||c.position==='fixed'||c.position==='sticky'||
+      +c.opacity<1||c.transform!=='none'||(c.translate&&c.translate!=='none')||
+      (c.scale&&c.scale!=='none')||c.filter!=='none'||c.isolation==='isolate'||
+      (c.contain&&/paint|layout|strict|content/.test(c.contain));
+  }
+  function refreshRiddleFront(){
+    clearRiddleFront();
+    if(!game)return;
+    const raise=n=>{
+      if(riddleFronts.has(n))return;
+      n.setAttribute('data-to-riddle-front',getComputedStyle(n).position==='static'?'static':'positioned');
+      riddleFronts.add(n);
+    };
+    for(const n of riddleWindows){
+      if(!n.isConnected||!game.contains(n)){n.removeAttribute('data-to-riddle-window');riddleWindows.delete(n);continue;}
+      raise(n);
+      // A child z-index cannot cross a native ancestor stacking context.
+      // Raise only existing contexts on the challenge's branch, not the
+      // full interface, the map or any of the game's popup contents.
+      for(let p=n.parentElement;p&&p!==game&&!p.matches('.interface-layer');p=p.parentElement){
+        if(coreState?.roots.length&&coreState.roots.every(root=>p.contains(root)))break;
+        if(isStackingContext(p))raise(p);
+      }
+    }
+  }
+  function discoverRiddle(root){
+    if(!root?.isConnected||!game?.contains(root))return;
+    if(root.closest('.new-chat-window,.chat-input-wrapper,.inventory_wrapper,.inventory-wrapper,.tip-layer,.sticky-tips-layer,.item'))return;
+    const explicit=root.closest(RIDDLE_UI);
+    if(explicit)markRiddleWindow(windowOwner(explicit)||explicit);
+    for(const n of root.querySelectorAll(RIDDLE_UI))markRiddleWindow(windowOwner(n)||n);
+    // Fallback for NI countdown widgets without a dedicated class. Only
+    // examine short labels, not challenge contents or general chat text.
+    const labels=root.matches('div,span,button,label')?[root]:[];
+    for(const n of root.querySelectorAll('div,span,button,label')){
+      if(!n.childElementCount)labels.push(n);
+    }
+    for(const label of labels){
+      if(label.childElementCount||!RIDDLE_WIDGET_LABEL.test(label.textContent.trim().slice(0,100))||
+        label.closest('.new-chat-window,.chat-input-wrapper,.tip-layer,.sticky-tips-layer,.item'))continue;
+      const win=windowOwner(label);
+      if(win){markRiddleWindow(win);continue;}
+      let tight=null;
+      for(let p=label.parentElement,depth=0;p&&p!==game&&depth<5;p=p.parentElement,depth++){
+        if(p.matches('.positioner,.positioner > .content,.interface-layer,.layer,.hud-container,.bottom-panel-of-bottom-positioner,[data-to-core-root]'))break;
+        const b=p.getBoundingClientRect();
+        if(b.width>=100&&b.width<=430&&b.height>=30&&b.height<=300)tight=p;
+        else if(b.width>430||b.height>300)break;
+      }
+      if(tight)markRiddleWindow(tight);
+    }
+  }
   function styleWindow(win){
     if(!win?.isConnected||win.closest('.tip-layer,.sticky-tips-layer'))return;
     if(!win.matches('.border-window')&&win.closest('.border-window'))return;
     const header=win.querySelector(WINDOW_TITLE),title=(header?.querySelector('.text')?.textContent||header?.textContent||'').trim().replace(/\s+/g,' ');
+    if(RIDDLE_TITLE.test(title))markRiddleWindow(win);
     const dialog=DIALOG_TITLES.test(title)||win.matches('.mAlert');
     const large=win.matches(LARGE_WINDOWS)||!!win.querySelector(LARGE_WINDOWS);
     let compact=!dialog&&!large&&COMPACT_TITLES.test(title);
@@ -997,6 +1134,8 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     for(const r of records){
       const target=r.target.nodeType===1?r.target:r.target.parentElement;
       if(!target||target.closest('.new-chat-window,.chat-input-wrapper,.inventory-grid,.tip-layer,.sticky-tips-layer,.loot-item-wrapper,.item,.usable-slot,.skill-usable-slot,[data-to-core-card],#GAME_CANVAS'))continue;
+      if(!target.closest('[data-to-riddle-window]')&&target.closest(RIDDLE_UI))discoverRiddle(target);
+      else if(!target.childElementCount&&!target.closest('[data-to-riddle-window]')&&RIDDLE_WIDGET_LABEL.test(target.textContent.trim().slice(0,100)))discoverRiddle(target);
       if(![...r.addedNodes].some(n=>n.nodeType===1)&&!target.closest(WINDOW_TITLE))continue;
       if(target.closest(WINDOW_TITLE)){const win=windowOwner(target);if(win)windows.add(win);}
       // New clan treasury markup, never re-evaluate ordinary amount changes.
@@ -1004,6 +1143,8 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       if(target.closest('.new-chat-window,.inventory-grid,.tip-layer,.sticky-tips-layer,.loot-item-wrapper'))continue;
       for(const n of r.addedNodes){
         if(n.nodeType!==1||n.matches('.item,.usable-slot,.skill-usable-slot,[data-to-core-card],.tip-wrapper'))continue;
+        if(game?.contains(n)&&!n.closest('[data-to-riddle-window]')&&(n.matches(RIDDLE_UI)||n.querySelector(RIDDLE_UI)||
+           (n.childElementCount<=4&&RIDDLE_WIDGET_LABEL.test(n.textContent.trim().slice(0,100)))))discoverRiddle(n);
         if(n.matches(WINDOW_ROOT)){windows.add(n);}
         if(n.matches(WINDOW_TITLE)){const win=windowOwner(n);if(win)windows.add(win);}
         if(n.matches('.clan-treasury-content'))clans.add(n);
@@ -1015,6 +1156,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     }
     for(const win of windows)styleWindow(win);
     for(const pane of clans)if(pane.isConnected)styleClanOutfit(pane);
+
   }
   function owns(node) {return node instanceof Element&&game?.contains(node)&&!node.closest(NOT_HUD);}
   function bindGame(next) {
@@ -1043,6 +1185,9 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
           if(elements.some(n=>n.matches(profileStructure)||Object.values(coreState?.fields||{}).includes(n))){queueLayout();return;}
           continue;
         }
+        if(cfg.coreEnabled&&t.closest('.bottom-panel-of-bottom-positioner,.positioner.bottom')&&
+           !t.closest('[data-to-core-slot-unit],[data-to-core-slot],[data-to-core-item-host],.item')&&
+           elements.some(n=>n.matches(SHORTCUT_ITEMS)||n.matches('.item')&&t.closest('.usable-item-container')||n.childElementCount&&n.querySelector(SHORTCUT_ITEMS))){queueLayout();return;}
         if(t.closest('.usable-slot,.skill-usable-slot,.hp-indicator,.pointer-exp,.pointer-ttl,.item,.eq-slot,.widget-button,[data-to-dock]'))continue;
         if(t.closest('.bag-slot-wrapper')){
           // Only actual replacement of a native bag icon needs re-skinning;
@@ -1078,7 +1223,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     if(active!==on) {
       active=on;
       if(!active){clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;pendingMapResize=false;rootState();cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
-      else {queueLayout();scheduleFullMap();styleExistingWindows();}
+      else {queueLayout();scheduleFullMap();styleExistingWindows();const layer=game.querySelector('.interface-layer');if(layer)discoverRiddle(layer);}
     }
     if(host)host.hidden=!active&&!cfg.showLauncher&&!menuOpen;
     renderMenu();
@@ -1165,7 +1310,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
   function beginNativeItemPointer(e){
     if(!active||e.button!==0||!game?.contains(e.target))return;
     ensureChatMapClickGuard();
-    if(e.target.closest?.('.item,.usable-slot,.skill-usable-slot,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
+    if(e.target.closest?.('.item,.bottomItem,.usable-item-container,.usable-slot,.skill-usable-slot,.inventory-grid,.bag-slot-wrapper,.eq-slot,.interface-element-equipment,.interface-element-equipment-with-additional-bag,.inventory_wrapper,.inventory-wrapper,.depo .grid,.trade-window .hero-show-item')){
       // Revalidate the map manager before a drag if it changed after a gateway.
       ensureNativeMapDropHook();
       clearTimeout(itemUnlockTimer);itemUnlockTimer=0;
@@ -1224,7 +1369,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     n.removeAttribute('data-to-panel');clearMove(n);
   }
   function clearGroups() {
-    cancelQueuedLayout();clearDocks();clearCore();
+    cancelQueuedLayout();clearDocks();clearCore();clearRiddleWindows();
     chatStyleObserver?.disconnect();chatStyleObserver=null;chatInline.clear();
     rightStyleObserver?.disconnect();rightStyleObserver=null;rightInline.clear();
     clearChatSize();chatLayout=null;chatRefresh=false;
@@ -1561,7 +1706,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
   }
   function clearModuleAlignment(){
     for(const n of alignedModuleNodes){
-      n.removeAttribute('data-to-bag-grid');n.removeAttribute('data-to-bag-row');n.removeAttribute('data-to-eq-control');n.removeAttribute('data-to-native-grid-texture');n.removeAttribute('data-to-grid-skin');n.removeAttribute('data-to-grid-clear');n.removeAttribute('data-to-bag-slot-skin');n.removeAttribute('data-to-bag-art');n.removeAttribute('data-to-bag-art-images');n.removeAttribute('data-to-bag-before-clear');n.removeAttribute('data-to-bag-after-clear');n.style.removeProperty('--to-bag-art-images');
+      n.removeAttribute('data-to-inventory-decor-hit');n.removeAttribute('data-to-inventory-items');n.removeAttribute('data-to-bag-grid');n.removeAttribute('data-to-bag-row');n.removeAttribute('data-to-eq-control');n.removeAttribute('data-to-native-grid-texture');n.removeAttribute('data-to-grid-skin');n.removeAttribute('data-to-grid-clear');n.removeAttribute('data-to-bag-slot-skin');n.removeAttribute('data-to-bag-art');n.removeAttribute('data-to-bag-art-images');n.removeAttribute('data-to-bag-before-clear');n.removeAttribute('data-to-bag-after-clear');n.style.removeProperty('--to-bag-art-images');
       for(const key of ['--to-grid-cols','--to-grid-rows','--to-grid-cell-w','--to-grid-cell-h','--to-grid-offset-x','--to-grid-offset-y'])n.style.removeProperty(key);
     }
     alignedModuleNodes.clear();
@@ -1729,6 +1874,13 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
   function paintCandidate(n){
     return n&&n.nodeType===1&&!n.matches(INVENTORY_PAINT_BLOCK)&&!n.closest('.item,.eq-slot,.bag-slot-wrapper,'+NOT_HUD);
   }
+  const INVENTORY_BACKING_HIT='.inventory-grid-bg,.bags-navigation-bg,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat,.interface-element-one-black-tile,.interface-element-one-gray-tile,.background,.bg,.border,.grid-bg,.grid-background,.slots-bg,.slots-background';
+  const INVENTORY_LIVE_HIT='.inventory-grid,.inventory_wrapper,.inventory-wrapper,.scroll-pane,.scroll-wrapper,.bags-navigation,.bag-slot-wrapper,.item,.eq-slot,.equipment-wrapper,button,input,textarea,a,[role="button"],[tip-id],[data-tip-type]';
+  function markInventoryBacking(n){
+    if(!n.matches(INVENTORY_BACKING_HIT)||n.matches(INVENTORY_LIVE_HIT)||
+       n.querySelector(INVENTORY_LIVE_HIT)||(!n.matches('.inventory-grid-bg,.bags-navigation-bg,.interface-element-item-slot-grid-stretch')&&n.querySelector('.slot,.item-slot')))return;
+    markModule(n,'data-to-inventory-decor-hit');
+  }
   function collectInventoryBackings(grid,nodes,backgrounds,gr){
     const layers=new Set(backgrounds), ancestors=new Set();
     // Find actual structural wrappers and their direct background siblings.
@@ -1753,7 +1905,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       const knownGridBacking=n.matches('.inventory-grid-bg,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat');
       if(ancestors.has(n)||sameGridBacking(r,gr)||
          (knownGridBacking&&(n.contains(grid)||overlap>gr.width*gr.height*.5))){
-        markModule(n,'data-to-grid-clear');
+        markModule(n,'data-to-grid-clear');markInventoryBacking(n);
       }
     }
   }
@@ -1783,7 +1935,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       // select an item or the bag icon itself, and do not move any nodes.
       const tight=r.height<=g.height+12&&r.width<=g.width+18&&
         r.left>=g.left-15&&r.right<=g.right+15&&r.top>=g.top-8&&r.bottom<=g.bottom+8;
-      if(n.matches('.bags-navigation-bg,.bags-navigation')||tight)markModule(n,'data-to-grid-clear');
+      if(n.matches('.bags-navigation-bg,.bags-navigation')||tight){markModule(n,'data-to-grid-clear');markInventoryBacking(n);}
     }
   }
   function applyBagGridSkin(grid,backgrounds,nodes=[grid]){
@@ -1808,6 +1960,14 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     if(!grid)return;
     // Skin the native grid without shifting its internal drop targets.
     applyBagGridSkin(grid,backgrounds,nodes);
+    for(const n of backgrounds)markInventoryBacking(n);
+    for(const n of partsOf(nodes,'.inventory_wrapper .scroll-pane,.inventory-wrapper .scroll-pane')){
+      // Raise only the existing positioned item plane above its decorative
+      // sibling; never resize it or unclip rows from a different bag.
+      if(getComputedStyle(n).position!=='static'&&!n.contains(grid))markModule(n,'data-to-inventory-items');
+      const clip=n.closest('.scroll-wrapper');
+      if(clip&&!clip.contains(grid)&&clip.closest('.inventory_wrapper,.inventory-wrapper')&&getComputedStyle(clip).position!=='static')markModule(clip,'data-to-inventory-items');
+    }
     const rows=partsOf(nodes,'.bags-navigation').filter(n=>!n.contains(grid));
     const slots=partsOf(nodes,'.bag-slot-wrapper').filter(n=>!grid.contains(n));
     for(const slot of slots)skinBagSlot(slot);
@@ -2106,7 +2266,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
   // The only new DOM is a pointer-transparent card mirroring native values.
   const CORE_PROFILE='.interface-layer .positioner.top .hud-container';
   const CORE_ACTION='.bottom-panel-of-bottom-positioner';
-  const CORE_DISCOVERY='.hp-indicator-wrapper,.hp-indicator,.hpp,.exp-bar-wrapper,.pointer-exp,.pointer-ttl,.slots,.usable-slot,.skill-usable-slots,.skill-usable-slot,.battle-bars-wrapper,.lagmeter';
+  const CORE_DISCOVERY='.usable-item-container,.hp-indicator-wrapper,.hp-indicator,.hpp,.exp-bar-wrapper,.pointer-exp,.pointer-ttl,.slots,.usable-slot,.skill-usable-slots,.skill-usable-slot,.battle-bars-wrapper,.lagmeter';
   const CORE_KEYS=['--to-core-bx','--to-core-by','--to-core-bz','--to-core-x','--to-core-y','--to-core-sx','--to-core-sy'];
   const corePositions=new Map(),coreMarks=new Map(),coreUnclip=new Set();
   let coreState=null,coreCard=null,coreValueObserver=null,coreStyleObserver=null,coreSizeObserver=null,profileAlignTimer=0;
@@ -2446,6 +2606,36 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       xpHit:action.querySelector('.exp-bar-wrapper'),
       ttlNode:action.querySelector('.bottom-panel-pointer-bg .pointer-ttl,.pointer-ttl')};
   }
+  function coreExperienceHits(source){
+    const shell=source.xpHit;
+    if(!shell)return [];
+    const descendants=[...shell.querySelectorAll('.exp-progress,[tip-id],[data-tip-type]')].filter(n=>
+      n!==source.xpNode&&!n.closest('.pointer-exp,.pointer-ttl,.noexp')&&coreMeasurable(n));
+    const progress=descendants.filter(n=>n.matches('.exp-progress'));
+    // Prefer the actual native exp-progress blocks (left/right in NI).
+    // If a real tip is bound to an inner progress element, retain its
+    // native parent and geometry with the same scaling.
+    return (progress.length?progress:descendants).filter((n,_,all)=>!all.some(m=>m!==n&&m.contains(n)));
+  }
+  function placeCoreExperience(source,hits,target){
+    if(source.xpNode)coreMark(source.xpNode,'data-to-core-xp-label');
+    const shell=source.xpHit;
+    if(!shell)return;
+    if(coreMeasurable(shell))corePlace(shell,target);
+    // If the wrapper is itself the native tooltip owner, preserve it as
+    // a fallback. Otherwise make the label transparent to hit testing and
+    // use each original progress region, without inventing XP amounts.
+    if(!hits.length){coreMark(shell,'data-to-core-hit','xp');return;}
+    coreMark(shell,'data-to-core-xp-shell');
+    const ordered=hits.map(n=>({n,r:n.getBoundingClientRect()})).sort((a,b)=>a.r.left-b.r.left);
+    const total=ordered.reduce((v,a)=>v+Math.max(1,a.r.width),0);
+    let offset=0;
+    for(const {n,r} of ordered){
+      const w=target.width*Math.max(1,r.width)/total;
+      corePlace(n,rectAt(target.left+offset,target.top,w,target.height));
+      coreMark(n,'data-to-core-hit','xp');offset+=w;
+    }
+  }
   function makeCoreCard(action){
     if(coreCard?.parentElement!==action){coreCard?.remove();coreCard=null;}
     if(!coreCard){
@@ -2529,6 +2719,65 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       return x.left-y.left||x.top-y.top;
     });
   }
+  function coreShortcutPlan(action,slots){
+    const original=slots.map(n=>({n,r:n.getBoundingClientRect(),unit:n,hosts:[]}));
+    // A one-slot wrapper carries its real content automatically.
+    for(const entry of original){
+      for(let p=entry.n.parentElement;p&&p!==action&&!p.matches('.slots,.skill-usable-slots,.positioner,.interface-layer');p=p.parentElement){
+        const r=p.getBoundingClientRect(),s=entry.r;
+        if(original.some(other=>other!==entry&&p.contains(other.n))||r.width<s.width*.8||r.height<s.height*.8||
+           r.width>s.width*1.35||r.height>s.height*1.35||Math.abs(r.left-s.left)>s.width*.2||Math.abs(r.top-s.top)>s.height*.2)break;
+        if(p.querySelector('.hp-indicator,.exp-bar-wrapper,.lagmeter,.battle-bars-wrapper,button'))break;
+        entry.unit=p;
+      }
+    }
+    const candidates=[...new Set([...action.querySelectorAll(SHORTCUT_ITEMS),...game.querySelectorAll('.positioner.bottom :is('+SHORTCUT_ITEMS+')')])].filter(n=>
+      !n.closest(NOT_HUD)&&!n.closest(DRAG_HELPER)&&coreMeasurable(n));
+    for(const n of candidates){
+      if(original.some(e=>e.unit.contains(n)))continue;
+      const r=n.getBoundingClientRect();
+      let best=null,score=0;
+      for(const e of original){
+        const s=e.r;
+        if(r.width>s.width*1.5||r.height>s.height*1.5||n.contains(e.unit))continue;
+        const overlap=Math.max(0,Math.min(r.right,s.right)-Math.max(r.left,s.left))*Math.max(0,Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top));
+        const v=overlap/Math.max(1,Math.min(r.width*r.height,s.width*s.height));
+        if(v>score){best=e;score=v;}
+      }
+      if(best&&score>=.55)best.hosts.push({n,r});
+    }
+    // A full-width content layer is not a single shortcut. Its real item
+    // children are matched individually; nested hosts are moved once.
+    for(const e of original)e.hosts=e.hosts.filter(h=>!e.hosts.some(other=>other!==h&&other.n.contains(h.n)));
+    const unresolved=candidates.filter(n=>n.matches('.bottomItem,.item')&&visible(n)&&
+      !original.some(e=>e.unit.contains(n)||e.hosts.some(h=>h.n.contains(n))));
+    return {entries:original,unresolved};
+  }
+  function placeCoreShortcuts(entries,plan,action,profile){
+    const extra=[],roots=[];
+    for(const [i,e] of entries.entries()){
+      const dest=plan.slots[i],s=e.r;
+      const relative=r=>rectAt(dest.left+(r.left-s.left)*dest.width/s.width,dest.top+(r.top-s.top)*dest.height/s.height,r.width*dest.width/s.width,r.height*dest.height/s.height);
+      if(e.unit!==e.n){
+        const initial=e.unit.getBoundingClientRect();
+        // Preserve the actual slot contents by placing the unit first.
+        const slotNow=e.n.getBoundingClientRect();
+        const scaleX=dest.width/slotNow.width,scaleY=dest.height/slotNow.height;
+        corePlace(e.unit,rectAt(dest.left+(initial.left-slotNow.left)*scaleX,dest.top+(initial.top-slotNow.top)*scaleY,initial.width*scaleX,initial.height*scaleY));
+        coreMark(e.unit,'data-to-core-slot-unit');
+      }else corePlace(e.n,dest);
+      coreMark(e.n,'data-to-core-slot');
+      for(const {n,r} of e.hosts){
+        corePlace(n,relative(r));
+        coreMark(n,'data-to-core-item-host');
+        const plane=n.parentElement?.closest('.usable-item-container');
+        if(plane&&!entries.some(e=>e.unit.contains(plane)||plane.contains(e.unit)))coreMark(plane,'data-to-core-item-plane');
+        extra.push(n);
+        if(!action.contains(n)&&!profile.contains(n))roots.push(n);
+      }
+    }
+    return {extra,roots};
+  }
   function coreMoveComposite(offset){
     if(!coreState)return;
     const old=coreState.offset,dx=offset.x-old.x,dy=offset.y-old.y;
@@ -2543,7 +2792,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     const source=coreSource(action),slots=coreSlotNodes(action);
     // Keep the original bottom bar whenever the expected native data or
     // controls are missing (including loading or an unknown client build).
-    if(!source.hpHit||!rendered(source.hpHit)||!percentFromText(nativeValueText(source.hpNode))||!slots.length||(!percentFromText(nativeValueText(source.xpNode))&&!action.querySelector('.exp-progress .noexp'))){
+    if(!source.hpHit||!source.xpHit||!rendered(source.hpHit)||!percentFromText(nativeValueText(source.hpNode))||!slots.length||(!percentFromText(nativeValueText(source.xpNode))&&!action.querySelector('.exp-progress .noexp'))){
       clearCore();watchCoreValues(action,true);watchCoreGeometry(action,profile);
       coreStatus='Core: oczekiwanie na HP, EXP i skróty';return null;
     }
@@ -2552,7 +2801,11 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     if([source.hpHit,source.xpHit].some(n=>n&&(slots.some(slot=>n.contains(slot))||n.querySelector('.battle-bars-wrapper,.skill-usable-slots,.lagmeter')))){
       clearCore();watchCoreGeometry(action,profile);coreStatus='Core: zachowano oryginalny HUD (wspólne kontrolki NI)';return null;
     }
-    const fields=coreProfileFields(profile);
+    const fields=coreProfileFields(profile),shortcutPlan=coreShortcutPlan(action,slots),xpHits=coreExperienceHits(source);
+    if(shortcutPlan.unresolved.length){
+      clearCore();watchCoreValues(action);watchCoreGeometry(action,profile);
+      coreStatus='Core: zachowano oryginalny HUD (nierozpoznana warstwa skrótów NI)';return null;
+    }
     const pings=coreNativePings().filter(visible);
     const plan=coreLayoutPlan(screenBox(),profile.getBoundingClientRect(),cfg.coreScale,slots.length);
     try{
@@ -2574,17 +2827,18 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         coreMark(tray,'data-to-core-tray',side);
         if(rendered(tray)&&target)corePlace(tray,target);
       }
-      slots.forEach((slot,i)=>{coreMark(slot,'data-to-core-slot');corePlace(slot,plan.slots[i]);});
+      const shortcuts=placeCoreShortcuts(shortcutPlan.entries,plan,action,profile);
       // Original HP / EXP / TTL surfaces continue to receive native hover
       // and click events. Only their old pictures are made transparent.
       // No assumptions about the hero's server-side data or item requests.
       for(const shell of action.querySelectorAll('.bottom-panel-pointer-bg'))coreMark(shell,'data-to-core-pointer-shell');
-      const hits=[[source.hpHit,plan.hp,'hp'],[source.xpHit,plan.xp,'xp'],[source.xpNode,plan.xp,'xp'],[source.ttlNode,plan.ttl,'ttl']];
+      const hits=[[source.hpHit,plan.hp,'hp'],[source.ttlNode,plan.ttl,'ttl']];
       for(const [n,r,role] of hits)if(n){
         if(coreMeasurable(n))corePlace(n,r);
         coreMark(n,'data-to-core-hit',role);
       }
-      const extra=[],roots=[profile,action];
+      placeCoreExperience(source,xpHits,plan.xp);
+      const extra=[...shortcuts.extra],roots=[profile,action,...shortcuts.roots];
       // The lagmeter is often a sibling of the bottom action root in NI.
       // Move the real ping indicator to its own reserved area in the meter.
       const ping=pings.find(n=>action.contains(n))||pings[0];
@@ -2660,7 +2914,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       if(def.id==='inventory')candidates=inventoryNodes(candidates);
       if(def.corner){
         const g=screenBox();
-        candidates=candidates.filter(n=>!n.closest('.hud-container,.mini-map,.chat-layer,.new-chat-window,.chat-input-wrapper,.bottom-panel-of-bottom-positioner,.main-column,.inventory_wrapper,.character_wrapper,.stats-wrapper')&&visible(n)&&widgetCorner(n.getBoundingClientRect(),g)===def.corner);
+        candidates=candidates.filter(n=>!n.closest(RIDDLE_UI)&&!n.closest('.hud-container,.mini-map,.chat-layer,.new-chat-window,.chat-input-wrapper,.bottom-panel-of-bottom-positioner,.main-column,.inventory_wrapper,.character_wrapper,.stats-wrapper')&&visible(n)&&widgetCorner(n.getBoundingClientRect(),g)===def.corner);
       }
       // Top-level group only. Never move a child and its parent separately.
       candidates=candidates.filter(n=>!candidates.some(m=>m!==n&&m.contains(n)));
@@ -2697,7 +2951,10 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       }
     }
     rootState();
-    markPassThrough();positionLauncher();
+    // Discover already present native verification widgets before normal
+    // gameplay, then keep the stacking contexts in front of Core.
+    for(const n of game.querySelectorAll(RIDDLE_UI))markRiddleWindow(windowOwner(n)||n);
+    refreshRiddleFront();markPassThrough();positionLauncher();
     showHandles();positionChatResize();positionBagToggle();
     const status=shadow?.getElementById('corestatus');if(status)status.textContent=coreStatus;
   }
@@ -2711,7 +2968,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     const selectors='.positioner.top > .content > div,.positioner.bottom > .content > div,.main-column > div,.main-column > .content > div';
     const protectedUi=NOT_HUD+',.new-chat-window,.chat-input-wrapper,.inventory-grid,.bags-navigation,.inventory_wrapper,.inventory-wrapper,.character_wrapper,.hud-container,.mini-map,.stats-wrapper,.widget-button,.button,.item,.slot,.bag-slot-wrapper,[tip-id],[data-to-panel],#GAME_CANVAS';
     for(const n of game.querySelectorAll(selectors)){
-      if(n.matches(protectedUi)||n.querySelector('#GAME_CANVAS'))continue;
+      if(n.matches(protectedUi)||n.querySelector('#GAME_CANVAS,[data-to-riddle-window]'))continue;
       const a=n.getBoundingClientRect();
       if(a.width>(g.right-g.left)*.64||a.height>(g.bottom-g.top)*.69)n.setAttribute('data-to-pass','');
     }

@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.9 (alpha)
+# Teriash Obsidian — v0.2.10 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -16,6 +16,29 @@ Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
 `@updateURL` i `@downloadURL` oraz odpowiednio link instalacyjny. Adresy aktualizacji
 w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
+
+## Zmiany w v0.2.10
+- Okresowa natywna zagadka ma pierwszeństwo warstwy nad Obsidian Core.
+  Jej pozycja, treść, odpowiedzi i kontrola gry pozostają natywne.
+- Tła siatki toreb i ich dekoracyjne warstwy nie przechwytują kliknięć
+  przedmiotów. Oryginalna siatka, przewijanie i odbiorniki przeciągania
+  pozostają bez zmian, a rzeczywista warstwa przedmiotów zachowuje priorytet.
+- Natywne skróty i odpowiadające im kontenery przedmiotów są rozmieszczane
+  razem. Nowe przedmioty w niezależnej warstwie skrótów uruchamiają
+  ponowne wyrównanie po zakończeniu przeciągania. Nie zmieniamy logiki
+  skrótów ani obsługi przedmiotów; przy nierozpoznanej geometrii skrypt
+  zachowuje natywny HUD zamiast ukrywać przedmioty.
+- Nad widocznym paskiem EXP działają natywne powierzchnie postępu;
+  osobna etykieta procentowa pozostaje tylko źródłem wartości i nie
+  przechwytuje myszy. Podpowiedź ma pochodzić z gry, nie z obliczeń motywu.
+- Zachowano pełną mapę, zapisane ustawienia, zabezpieczenie upuszczania
+  na mapę i ograniczanie częstotliwości aktualizacji układu z v0.2.9.
+
+Testy v0.2.10: kontrola składni JS i symulacja dopasowania ośmiu
+niezależnych przedmiotów skrótów, dwóch natywnych obszarów EXP, wykluczenia
+żywych odbiorników w torbie oraz ustawiania i usuwania znaczników warstw
+zagadki. Nie przeprowadzono testu w zalogowanym kliencie gry; rzeczywiste
+hitboxy, tooltipy i przeciąganie wymagają sprawdzenia po aktualizacji.
 
 ## Obsidian Core (domyślny od 0.2.7)
 Połączony pływający HUD w górnej, środkowej części ekranu:
