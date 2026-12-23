@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.13
+// @version      0.2.14
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.13';
+  const VERSION = '0.2.14';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -61,7 +61,6 @@
   let mapState = null, mapBusy = false, mapTimer = 0, mapStartTimer = 0, mapRetries = 0, mapStatus = 'Przygotowywanie pełnej mapy…';
   let raf = 0, layoutTimer=0, lastLayoutAt=-Infinity, drag = null, chatResize = null, chatFrame = 0, groups = new Map(), observer = null, sizeObserver = null;
   let host = null, shadow = null, controls = null, handleLayer = null, resizeHandle = null, bagHost = null, bagToggle = null, menuOpen = false;
-  const layoutSamples=[],layoutStats={last:0,max:0,total:0};
   const dockStates=new Map();let dockLayer=null;
   const sizedChatNodes=new Set(), alignedModuleNodes=new Set();
   let itemPointerDown=false,pendingItemLayout=false,itemUnlockTimer=0;
@@ -520,6 +519,24 @@ html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wr
 html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.search-component,.search-wrapper,.search-input-wrapper,.input-wrapper):not(input) {background-color:transparent!important;border-image:none!important;box-shadow:none!important;}
 html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(input[type=checkbox],input[type=radio],input[type=range]) {accent-color:#b3b8c0;}
 html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.checkbox-custom [type=checkbox]+label::before,.radio-custom [type=radio]+label::before,.check-box) {border-color:#686f78!important;}
+/* Search: paint the whole native input strip, not only the input itself.
+   The measured fallback also covers ranking/search rows without a standard class. */
+html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper) :is(.search-component,.search-wrapper,.search-input-wrapper,.search-panel,.find-input,.search-bar,.search-bar-wrapper,.search-row,.search-container):not(:is(input,textarea,[contenteditable="true"],button,a)),
+html.to-active body [data-to-search-strip][data-to-search-strip] {
+  background:#1b1e22 border-box!important;border-image:none!important;border-color:transparent!important;
+  box-shadow:none!important;outline:none!important;
+}
+html.to-active body [data-to-search-strip][data-to-search-strip]:focus-within {
+  background:#1b1e22 border-box!important;border-image:none!important;border-color:transparent!important;
+  box-shadow:none!important;outline:none!important;
+}
+html.to-active body [data-to-search-backplate][data-to-search-backplate],
+html.to-active body [data-to-search-backplate][data-to-search-backplate]::before,
+html.to-active body [data-to-search-backplate][data-to-search-backplate]::after,
+html.to-active body [data-to-search-strip][data-to-search-strip][data-to-search-decor-before]::before,
+html.to-active body [data-to-search-strip][data-to-search-strip][data-to-search-decor-after]::after {
+  background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;
+}
 /* Text buttons use the same material; icon-only buttons retain their native
    image. Loot decisions are intentionally excluded from recolouring. */
 html.to-active body :is(.border-window,.trade-window,.matchmaking-panel,.shop-wrapper,.popup-menu) :is(.button,.btn-min,.widget-button,button,[role="button"]):not(:is(.loot-window,.loot-filter-window) *):not(.transparent,.disable,.disabled) {
@@ -569,7 +586,6 @@ html.to-active body :is(.border-window,.settings-window,.skills-window,.world-wi
 html.to-active body :is(.border-window,.settings-window,.skills-window,.world-window,.premium-panel,.left-grouped-list-and-right-description-window,.trade-window,.auction-window,.depo,.depo-window,.matchmaking-panel,.loot-window,.shop-wrapper,.mails-window) :is(.interface-element-bottom-bar-background,.interface-element-bottom-bar-background-stretch)::after {background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;}
 html.to-active body .to-console :is(.interface-element-vertical-wood,.border,.interface-element-line-1-background):empty {background:transparent!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;}
 html.to-active body .shop-wrapper .shop-background :is(.paper-1,.paper-2) {background:var(--to-panel-dark)!important;border-image:none!important;}
-html.to-active body .shop-wrapper .shop-content .shop-items.scrollable .scroll-pane {background:linear-gradient(to right,#46484b60 1px,transparent 1px),linear-gradient(to bottom,#46484b60 1px,transparent 1px),#111316!important;background-size:33px 33px!important;}
 html.to-active body .loot-window .loot-item-wrapper {background:var(--to-panel)!important;border-color:var(--to-divider)!important;box-shadow:none!important;}
 html.to-active body .loot-window :is(.bottom-wrapper,.bottom-bar-wrapper,.bottom-bar) {background:transparent!important;border-image:none!important;box-shadow:none!important;}
 /* Tips: darken content without replacing rarity borders, labels or icon art. */
@@ -611,6 +627,38 @@ html.to-active body :is(.to-console,.console-window) :is(.left-decor,.right-deco
 html.to-active body .shop-wrapper.shop-wrapper .shop-background :is(.paper-1,.paper-2) {background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
 html.to-active body .shop-wrapper.shop-wrapper :is(.bottom-bar-wrapper,.bottom-bar,.shop-footer,.shop-bottom-panel,.bottom-row-panel) {background:transparent!important;border-color:transparent!important;box-shadow:none!important;}
 
+/* NPC shop: the frame already supplies the Obsidian background.
+   Avoid a second opaque rectangle overlapping the native bottom graphics. */
+html.to-active body .shop-wrapper.shop-wrapper .shop-content,
+html.to-active body .shop-wrapper.shop-wrapper .shop-background,
+html.to-active body .border-window:has(.shop-wrapper) > .content,
+html.to-active body .shop-wrapper.border-window > .content {
+  background:transparent!important;box-shadow:none!important;border-image:none!important;
+}
+html.to-active body :is(.shop-wrapper.shop-wrapper,.border-window:has(.shop-wrapper)) :is(.bottom-wrapper,.bottom-bar-wrapper,.bottom-bar,.shop-footer,.shop-bottom-panel,.bottom-row-panel) {
+  background:transparent!important;border-image:none!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;
+}
+/* Draw the 33px native grid on the real stock area, including non-scrollable
+   variants. Never paint over individual item sprites or rarity overlays. */
+html.to-active body .shop-wrapper.shop-wrapper .shop-content .shop-items,
+html.to-active body .shop-wrapper.shop-wrapper .shop-content .shop-items .scroll-pane:not(:has(.interface-element-item-slot-grid,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat)),
+html.to-active body .shop-wrapper.shop-wrapper .shop-content :is(.interface-element-item-slot-grid,.interface-element-item-slot-grid-stretch,.interface-element-one-item-slot-background-to-repeat):not(.item,.shop-item):not(:is(.item,.shop-item) *) {
+  background:linear-gradient(to right,#41454c 1px,transparent 1px),linear-gradient(to bottom,#41454c 1px,transparent 1px),#15171a!important;
+  background-size:33px 33px!important;background-position:0 0!important;background-repeat:repeat!important;
+}
+html.to-active body .shop-wrapper.shop-wrapper .shop-content .shop-items .scroll-wrapper {background:transparent!important;}
+html.to-active body .shop-wrapper.shop-wrapper .shop-content .shop-items :is(.interface-element-one-item-slot,.interface-element-one-item-slot-2,.interface-element-one-black-tile,.interface-element-one-gray-tile):empty:not(.item,.shop-item):not(:is(.item,.shop-item) *):not([tip-id],[data-tip-type],[data-item-id]) {
+  background:#15171a!important;box-shadow:inset 0 0 0 1px #41454c!important;border-image:none!important;
+}
+/* Shop footer stacking follows the actual native branch. Only the
+   positioned/flex/grid ancestors and the small native footer are raised. */
+html.to-active body [data-to-shop-footer-path][data-to-shop-footer-path] {z-index:40!important;}
+html.to-active body [data-to-shop-footer-leaf][data-to-shop-footer-leaf] {position:relative!important;z-index:41!important;}
+html.to-active body [data-to-shop-footer-behind][data-to-shop-footer-behind]:not([data-to-shop-footer-path]) {z-index:0!important;}
+html.to-active body [data-to-shop-footer-box][data-to-shop-footer-box] {
+  overflow:visible!important;z-index:42!important;background:transparent!important;
+  border-color:transparent!important;border-image:none!important;box-shadow:none!important;
+}
 /* 0.1.5 – two compact floating inventory modules. No slot dimensions,
    item sprites, colour-coded rarity or native event targets are replaced. */
 html.to-active .game-window-positioner :is([data-to-panel="equipment"]:is(.interface-element-equipment,.interface-element-equipment-with-additional-bag),[data-to-panel="equipment"] :is(.interface-element-equipment,.interface-element-equipment-with-additional-bag)) {
@@ -1165,6 +1213,78 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       if(tight)markRiddleWindow(tight);
     }
   }
+  const SEARCH_HOST='.search-component,.search-wrapper,.search-input-wrapper,.search-panel,.find-input,.search-bar,.search-bar-wrapper,.search-row,.search-container';
+  const SEARCH_FIELDS='input[type="search"],input[placeholder*="szukaj" i],input[placeholder*="wyszuk" i],input[placeholder*="search" i],input[placeholder*="filtruj" i],input[aria-label*="szukaj" i],input[aria-label*="search" i],input[name*="search" i],'+
+    SEARCH_HOST.split(',').map(v=>v+' input:not([type="checkbox"]):not([type="radio"]),'+v+' [contenteditable="true"]').join(',');
+  const SHOP_FOOTER='.bottom-wrapper,.bottom-bar-wrapper,.bottom-bar,.shop-footer,.shop-bottom-panel,.bottom-row-panel';
+  const SHOP_FOOTER_LABEL=/^(?:Brakuje Ci(?:\s|$)|Dokup(?:\s|$)|Doładuj(?:\s|$)|Odzyskaj przedmioty(?:\s|$)|Buy more(?:\s|$)|Not enough(?:\s|$))/iu;
+  function styleSearchStrips(win){
+    for(const field of win.querySelectorAll(SEARCH_FIELDS)){
+      if(field.closest('.item,.new-chat-window,.chat-input-wrapper,.tip-wrapper'))continue;
+      const r=field.getBoundingClientRect();
+      if(r.width<=0||r.height<=0||r.height>60)continue;
+      for(let a=field.parentElement,depth=0;a&&a!==win&&depth<4;a=a.parentElement,depth++){
+        const b=a.getBoundingClientRect();
+        // Keep the search surface confined to its own thin row; do not
+        // recolour the whole table, enclosing window or its other inputs.
+        if(b.height>Math.max(52,r.height+22)||b.width<r.width-2||b.width>r.width+180||b.height<r.height-3)break;
+        if(a.matches('.border-window,.scroll-pane,.scroll-wrapper,.left-column,.right-column')||a.querySelectorAll('input,textarea,[contenteditable="true"]').length!==1)break;
+        a.setAttribute('data-to-search-strip','');
+        for(const pseudo of ['before','after']){
+          const st=getComputedStyle(a,'::'+pseudo);
+          const w=parseFloat(st.width),h=parseFloat(st.height);
+          if(st.content!=='none'&&st.content!=='normal'&&w>=a.clientWidth*.65&&h>=a.clientHeight*.65)a.setAttribute('data-to-search-decor-'+pseudo,'');
+        }
+        for(const n of a.children){
+          if(n===field||n.contains(field)||n.matches('button,a,input,textarea,img,svg,canvas,[role="button"],.icon,.search-icon,.loupe,.magnifier')||n.querySelector('input,textarea,button,a,img,svg,canvas,[role="button"]')||n.textContent.trim())continue;
+          const q=n.getBoundingClientRect();
+          if(q.width>=b.width*.7&&q.height>=b.height*.65)n.setAttribute('data-to-search-backplate','');
+        }
+      }
+    }
+  }
+  function styleShopFooter(win){
+    const pane=win.matches('.shop-wrapper')?win:win.querySelector('.shop-wrapper');
+    if(!pane)return;
+    const wr=win.getBoundingClientRect();
+    if(wr.width<200||wr.height<200)return;
+    const targets=new Set(),boxes=new Set();
+    const inFooter=r=>r.width>0&&r.height>0&&r.top>wr.top+wr.height*.70&&r.top<wr.bottom+40&&r.height<wr.height*.30;
+    for(const e of win.querySelectorAll(SHOP_FOOTER)){
+      const r=e.getBoundingClientRect();
+      if(r.width>wr.width*.35&&inFooter(r)){targets.add(e);boxes.add(e);}
+    }
+    for(const leaf of win.querySelectorAll('div,span,button,label,a')){
+      if(leaf.childElementCount||leaf.closest('.item,.shop-item,.shop-items')||!SHOP_FOOTER_LABEL.test(leaf.textContent.trim().slice(0,100)))continue;
+      const node=leaf.closest('.button,.widget-button,button,[role="button"]')||leaf;
+      if(win.contains(node)&&inFooter(node.getBoundingClientRect()))targets.add(node);
+    }
+    if(!targets.size)return;
+    const path=new Set(),marked=new Set();
+    for(const e of targets)for(let a=e;a&&a!==win;a=a.parentElement)path.add(a);
+    for(const e of path){
+      const st=getComputedStyle(e),parent=getComputedStyle(e.parentElement);
+      if(st.position!=='static'||/flex|grid/.test(parent.display)){
+        marked.add(e);e.setAttribute('data-to-shop-footer-path','');
+      }else if(targets.has(e)&&!e.childElementCount){marked.add(e);e.setAttribute('data-to-shop-footer-leaf','');}
+    }
+    for(const e of boxes)e.setAttribute('data-to-shop-footer-box','');
+    // Lower only competing shop background/content branches whose actual
+    // rectangles overlap a footer target, never the outer window or map.
+    const rects=[...targets].map(n=>n.getBoundingClientRect()),behind=new Set();
+    for(const e of win.querySelectorAll('.shop-content,.shop-background,.paper-1,.paper-2')){
+      if(path.has(e)||[...targets].some(t=>t.contains(e)))continue;
+      const r=e.getBoundingClientRect();
+      if(rects.some(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top)){
+        behind.add(e);e.setAttribute('data-to-shop-footer-behind','');
+      }
+    }
+    for(const e of win.querySelectorAll('[data-to-shop-footer-path],[data-to-shop-footer-leaf],[data-to-shop-footer-box],[data-to-shop-footer-behind]')){
+      if(!marked.has(e)){e.removeAttribute('data-to-shop-footer-path');e.removeAttribute('data-to-shop-footer-leaf');}
+      if(!boxes.has(e))e.removeAttribute('data-to-shop-footer-box');
+      if(!behind.has(e))e.removeAttribute('data-to-shop-footer-behind');
+    }
+  }
   function styleWindow(win){
     if(!win?.isConnected||win.closest('.tip-layer,.sticky-tips-layer'))return;
     if(!win.matches('.border-window')&&win.closest('.border-window'))return;
@@ -1175,6 +1295,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     let compact=!dialog&&!large&&COMPACT_TITLES.test(title);
     if(!dialog&&!large&&!compact&&title){const r=win.getBoundingClientRect();compact=r.width>=130&&r.width<=440&&r.height>=65&&r.height<=440;}
     for(const [cls,on] of [['to-simple-dialog',dialog],['to-compact',compact],['to-console',/^Konsola(?:\s|$)/i.test(title)]])if(win.classList.contains(cls)!==on)win.classList.toggle(cls,on);
+    styleSearchStrips(win);styleShopFooter(win);
   }
   function styleClanOutfit(pane){
     // Use the same native title/status anchors as Galaxy, but paint a neutral
@@ -1209,6 +1330,10 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         if(game?.contains(n)&&!n.closest('[data-to-riddle-window]')&&(n.matches(RIDDLE_UI)||n.querySelector(RIDDLE_UI)||
            (n.childElementCount<=4&&RIDDLE_WIDGET_LABEL.test(n.textContent.trim().slice(0,100)))))discoverRiddle(n);
         if(n.matches(WINDOW_ROOT)){windows.add(n);}
+        const decorWindow=windowOwner(n)||n.closest('.shop-wrapper');
+        if(decorWindow&&!windows.has(decorWindow)&&(n.matches(SEARCH_FIELDS)||n.querySelector(SEARCH_FIELDS)||
+          n.matches('.shop-wrapper,'+SHOP_FOOTER)||n.querySelector('.shop-wrapper,'+SHOP_FOOTER)||
+          (target.closest('.shop-wrapper')&&target.closest(SHOP_FOOTER))))windows.add(decorWindow);
         if(n.matches(WINDOW_TITLE)){const win=windowOwner(n);if(win)windows.add(win);}
         if(n.matches('.clan-treasury-content'))clans.add(n);
         if(!n.childElementCount)continue;
@@ -1411,26 +1536,13 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         raf=0;if(!active)return;
         if(itemPointerDown){pendingItemLayout=true;return;}
         if(drag||chatResize)return;
-        const start=performance.now();lastLayoutAt=start;
-        try{syncLayout();}
-        finally{
-          const elapsed=performance.now()-start;
-          layoutStats.last=elapsed;layoutStats.max=Math.max(layoutStats.max,elapsed);layoutStats.total++;
-          layoutSamples.push(start);while(layoutSamples.length>50)layoutSamples.shift();
-          updatePerformanceStatus();
-        }
+        lastLayoutAt=performance.now();
+        syncLayout();
       });
     };
     // Coalesce bursts, including native resize events and late-loaded UI.
     const wait=Math.max(0,250-(performance.now()-lastLayoutAt));
     if(wait>4)layoutTimer=setTimeout(run,wait);else run();
-  }
-  function updatePerformanceStatus(){
-    const n=shadow?.getElementById('perfstatus');
-    if(!n||!menuOpen)return;
-    const now=performance.now(),rate=layoutSamples.filter(t=>now-t<10000).length;
-    const value='Układ / 10 s: '+rate+' · ostatni: '+layoutStats.last.toFixed(1)+' ms · max: '+layoutStats.max.toFixed(1)+' ms';
-    if(n.textContent!==value)n.textContent=value;
   }
   function clearNode(n) {
     n.removeAttribute('data-to-panel');clearMove(n);
@@ -3275,49 +3387,6 @@ button[hidden]{display:none}
     for(const ev of ['pointerdown','pointerup','mousedown','mouseup','dblclick','keydown','keyup','wheel','contextmenu'])bagToggle.addEventListener(ev,stopUi);
   }
 
-  function coreDiagnostics(){
-    const s=coreState;
-    const describe=n=>{
-      if(!n?.isConnected)return null;
-      const r=n.getBoundingClientRect(),c=getComputedStyle(n);
-      const classes=String(n.getAttribute('class')||'').split(/\s+/).filter(v=>/^[a-zA-Z_-]{1,55}$/.test(v)).slice(0,12);
-      return {tag:n.tagName.toLowerCase(),classes,rect:[r.left,r.top,r.width,r.height].map(v=>Math.round(v*10)/10),
-        pointer:c.pointerEvents,position:c.position,z:c.zIndex,opacity:c.opacity,visibility:c.visibility,
-        tip:n.hasAttribute('tip-id'),tipType:n.hasAttribute('data-tip-type'),
-        draggable:n.classList.contains('ui-draggable'),marks:[...n.attributes].map(a=>a.name).filter(a=>a.startsWith('data-to-core-')).slice(0,12)};
-    };
-    const ancestors=n=>{
-      const list=[];
-      for(let p=n?.parentElement;p&&p!==game&&list.length<7;p=p.parentElement)list.push(describe(p));
-      return list;
-    };
-    const at=(x,y)=>document.elementsFromPoint(x,y).filter(n=>game.contains(n)).slice(0,7).map(describe);
-    const sample=n=>{const r=n.getBoundingClientRect();return at(r.left+r.width/2,r.top+r.height/2);};
-    const action=s?.action||game?.querySelector(CORE_ACTION),source=s?.source||(action?coreSource(action):null);
-    if(!action)return JSON.stringify({version:VERSION,core:coreStatus,stage:coreInstallStage,issues:coreIssues},null,2);
-    const nativeState=s||{action,slots:coreSlotNodes(action),extra:[]};
-    const items=liveShortcutItems(nativeState);
-    const slots=nativeState.slots.map((n,i)=>({slot:i+1,node:describe(n),center:sample(n),
-      items:items.filter(m=>shortcutOverlap(m.getBoundingClientRect(),n.getBoundingClientRect())>0).map(m=>({node:describe(m),parents:ancestors(m),center:sample(m)}))}));
-    const xp=s?.card?.querySelector('.to-core-xp'),sampleNode=xp||source?.xpHit,r=sampleNode?.getBoundingClientRect();
-    const xpNodes=source?.xpHit?[source.xpHit,...source.xpHit.querySelectorAll('.exp-progress,.progress,.overlay,[tip-id],[data-tip-type]')].slice(0,24):[];
-    return JSON.stringify({version:VERSION,core:coreStatus,stage:coreInstallStage,issues:[...coreIssues],slots,experience:{
-      visual:describe(xp),native:xpNodes.map(describe),label:describe(source?.xpNode),parents:ancestors(source?.xpHit),
-      samples:r&&r.width>0&&r.height>0?[.15,.5,.85].map(v=>at(r.left+r.width*v,r.top+r.height/2)):[]}},null,2);
-  }
-  function showCoreDiagnostics(){
-    if(!shadow||!game)return;
-    const out=shadow.getElementById('core-report');
-    controls.hidden=true;
-    // Hide the settings sheet for one frame so it cannot be the hit target.
-    requestAnimationFrame(()=>{
-      if(!out.isConnected||!shadow)return;
-      let report;
-      try{report=coreDiagnostics();}catch(_){report=JSON.stringify({version:VERSION,core:coreStatus,error:'Nie udało się odczytać geometrii HUD'},null,2);}
-      out.value=report;out.hidden=false;menuOpen=true;renderMenu();out.focus();out.select();
-    });
-  }
-
   function makeControls() {
     host=document.createElement('div');host.id=ROOT_ID;host.style.cssText='all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483640;';
     shadow=host.attachShadow({mode:'open'});
@@ -3335,8 +3404,6 @@ button:disabled{opacity:.42;cursor:default}
 .head{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:bold}
 .head button{padding:1px 6px;line-height:20px}
 small,.status{color:#b4b8be;font-size:11px}
-#core-report{width:100%;height:100px;resize:vertical;background:#101215;color:#c4c6cf;font:10px/1.35 monospace;border:1px solid #52565b;border-radius:4px;padding:5px}
-#core-report[hidden]{display:none}
 label{display:flex;align-items:center;justify-content:space-between;gap:6px}
 input[type=range]{width:122px;accent-color:#b7bcc3}
 input[type=checkbox]{accent-color:#858a93}
@@ -3365,10 +3432,6 @@ input[type=checkbox]{accent-color:#858a93}
 <label class="sep">Ukryj ekwipunek <input id="inv" type="checkbox"></label>
 <label>Zwiń torby i przedmioty <input id="fold-bags" type="checkbox"></label>
 <label>Ukryj czat <input id="chat" type="checkbox"></label>
-<div class="status sep" id="mapstatus"></div>
-<small id="perfstatus"></small>
-<button id="core-diagnostics">Diagnostyka skrótów / EXP</button>
-<textarea id="core-report" readonly hidden aria-label="Raport diagnostyczny, skopiuj Ctrl+C"></textarea>
 <small>Złap prawy górny narożnik czatu, aby zmienić jego rozmiar.</small>
 <button id="reset-chat">Przywróć rozmiar czatu</button>
 <label class="sep">Ikona ustawień <input id="launcher" type="checkbox"></label>
@@ -3398,7 +3461,6 @@ input[type=checkbox]{accent-color:#858a93}
     el('dock-opacity').addEventListener('change',save);
     el('edit').addEventListener('click',()=>{editing=!editing;cancelDrag();if(editing)menuOpen=false;renderMenu();showHandles();});
     el('reset').addEventListener('click',resetLayout);
-    el('core-diagnostics').addEventListener('click',showCoreDiagnostics);
     el('inv').addEventListener('change',e=>{cfg.hideInventory=e.target.checked;save();applyState();queueLayout();});
     el('fold-bags').addEventListener('change',e=>setBagsCollapsed(e.target.checked));
     el('chat').addEventListener('change',e=>{cancelChatResize();cfg.hideChat=e.target.checked;save();applyState();queueLayout();});
@@ -3423,11 +3485,10 @@ input[type=checkbox]{accent-color:#858a93}
     el('dock-scale').value=cfg.dockScale;el('dock-value').textContent=cfg.dockScale+'%';
     el('dock-opacity').value=cfg.dockOpacity;el('dock-opacity-value').textContent=cfg.dockOpacity+'%';
     for(const id of ['dock-scale','dock-opacity'])el(id).disabled=!active||!cfg.dockEnabled;
-    updatePerformanceStatus();
     el('inv').checked=cfg.hideInventory;el('fold-bags').checked=cfg.collapseBags;el('chat').checked=cfg.hideChat;el('launcher').checked=cfg.showLauncher;
     for(const id of ['opacity','edit','reset','inv','fold-bags','chat','reset-chat'])el(id).disabled=!active;
     el('edit').textContent=editing?'Zakończ przesuwanie':'Przesuwaj panele';
-    el('mapstatus').textContent=mapStatus;positionBagToggle();
+    positionBagToggle();
     el('status').textContent=document.documentElement.classList.contains('tg-v2')?'Wyłącz Galaxy, aby uruchomić Obsidian.':!active?'Motyw wyłączony.':editing?'Przeciągnij uchwyty nad panelami.':'Torby, wyposażenie i statystyki mają osobne uchwyty. Układ zapisywany lokalnie.';
   }
   function showHandles() {

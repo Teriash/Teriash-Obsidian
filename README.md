@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.13 (alpha)
+# Teriash Obsidian — v0.2.14 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -16,6 +16,23 @@ Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
 `@updateURL` i `@downloadURL` oraz odpowiednio link instalacyjny. Adresy aktualizacji
 w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
+
+## Zmiany w v0.2.14 — wyszukiwarki i sklep
+- Usunięto z ustawień sekcję pełnej mapy, pomiar czasu układu oraz przycisk
+  diagnostyki skrótów i EXP. Pełna mapa i dotychczasowe poprawki skrótów
+  oraz EXP pozostają aktywne. Usunięto też zbędne zbieranie pomiarów.
+- Przyciemniono całe wąskie obszary wokół wyszukiwarek, również te bez
+  standardowej klasy NI. Nie zmieniono położenia pól ani ich obsługi.
+- W sklepie NPC przywrócono widoczną siatkę 33 × 33 px także w pustych
+  miejscach i nieprzewijanych listach. Grafiki i rzadkość przedmiotów
+  pozostają natywne.
+- Usunięto nakładające się nieprzezroczyste tło sklepu i przywrócono
+  pierwszeństwo warstwy dolnych przycisków oraz ich grafik, także przy
+  płatnościach Smoczymi Łuskami. Nie zmieniono geometrii okna sklepu.
+- Kontrole Core, mapy, czatu i ekwipunku pozostają bez zmian.
+
+Sprawdzono składnię i klasyfikację elementów w symulacji DOM oraz zgodność
+kodu Core i obsługi mapy z v0.2.13. Wymagana weryfikacja wyglądu w grze.
 
 ## Zmiany w v0.2.13 — poprawka interakcji skrótów i EXP
 - Na podstawie raportu diagnostycznego: nakładka `.slots-area-tip` obejmowała
