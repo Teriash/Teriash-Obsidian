@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.8 (alpha)
+# Teriash Obsidian — v0.2.9 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -421,3 +421,49 @@ fizycznego przesuwania — wymaga potwierdzenia po instalacji.
   ping poza akcjami, wspólne przesuwanie, zapis, skala i powrót do natywnego
   HUD-u. Zalogowany klient NI nie był dostępny do testów; konieczna jest
   weryfikacja faktycznych tooltipów i wyglądu w grze.
+
+
+## Zmiany w v0.2.9 — odciążenie gry i Obsidian Dock
+
+### Wydajność
+- Usunięto globalny nasłuch ruchu myszy i obserwację całego DOM na potrzeby
+  tooltipów Core. Podpowiedzi są teraz obsługiwane wyłącznie w trakcie
+  rzeczywistego najechania na natywne pole Core, bez obserwowania zmian
+  stylów i bez pętli odświeżania. Zachowano oryginalną treść tooltipów.
+- Przeliczenia wszystkich paneli są łączone i ograniczone do najwyżej
+  około 4 na sekundę. Zmiany tekstu, czat, liczniki, animacje i większość
+  zmian itemów nie powodują ponownej budowy HUD-u.
+- Zmiana szerokości pól profilu powoduje jedynie lokalne wyrównanie
+  profilu, nie całego interfejsu. Aktualne wartości HP/EXP/TTL pozostają
+  aktualizowane natywnie. Ostrzeżenie o niskim HP jest statyczne.
+- Ustawienia zawierają licznik „Układ / 10 s”, ostatni oraz maksymalny
+  czas przeliczenia układu. Licznik jest odświeżany przy otwieraniu menu
+  i po rzeczywistym przeliczeniu, nie przez osobny interwał.
+- Pełna mapa i mechanizm natywnego przeciągania przedmiotów pozostały
+  bez zmian. Większy obszar mapy może nadal obciążać renderowanie gry.
+
+### Dock
+- Cztery niezależne grupy: górna lewa, górna prawa, dolna lewa i dolna prawa.
+  Liczba przycisków jest dynamiczna, dodatkowe ikony przechodzą do kolejnego
+  rzędu. Przyciski zachowują natywne zdarzenia i funkcje.
+- Nowy kompaktowy grafitowy pasek bez indywidualnych ramek, subtelne
+  podświetlenia i minimalistyczne autorskie ikony dla rozpoznanych stałych
+  funkcji. Nierozpoznane i stanowe ikony zachowują natywną grafikę;
+  neutralne ikony mają bardziej jednolity kolor. Liczniki zostają.
+- Strzałka na końcu każdego Docka zwija lub rozwija niezależną grupę.
+  Zwinięte kontrolki nie przechwytują kliknięć. Położenie i stan zwinięcia
+  są zapisywane lokalnie. Każdy Dock można przeciągnąć w edytorze.
+- Opcja „Obsidian Dock” umożliwia powrót do poprzedniego wyglądu.
+  Suwaki „Rozmiar Dock” (75–140%) oraz „Tło Dock” (40–96%) są wspólne
+  dla wszystkich Docków, niezależne od rozmiaru i tła Core.
+- Przy niezgodnej geometrii konkretnej grupy zachowujemy jej dotychczasowe
+  natywne przyciski zamiast ryzykować ich zniknięcie.
+
+### Testy
+Sprawdzono składnię JavaScript, 144 kombinacje geometrii Docków, symulację
+czterech grup z łącznie 27 natywnymi przyciskami, zwijanie, przesuwanie,
+odtwarzanie natywnego układu oraz ograniczanie 1000 zdarzeń do 5 przeliczeń
+(w ciągu 1,3 s wraz z ostatnim oczekującym przeliczeniem) i zatrzymywanie
+obsługi tooltipów po opuszczeniu pola. Zalogowany klient NI nie był
+dostępny, więc faktyczne FPS, kompatybilność ikon oraz tooltipów wymagają
+sprawdzenia w grze po aktualizacji.
