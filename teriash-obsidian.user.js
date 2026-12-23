@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.7
+// @version      0.2.8
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.7';
+  const VERSION = '0.2.8';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -790,10 +790,32 @@ html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-slot],
 html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-hit] {pointer-events:auto!important;}
 html.to-active .game-window-positioner [data-to-core-hit] {
   opacity:0!important;
+  clip-path:inset(0)!important;
+  overflow:hidden!important;
 }
+html.to-active .game-window-positioner [data-to-core-hit][data-to-unclip] {overflow:hidden!important;}
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-pointer-shell] {pointer-events:none!important;}
+html.to-active .game-window-positioner [data-to-core-pointer-shell] {background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
+html.to-active .game-window-positioner [data-to-core-currency-shell] {
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+}
+html.to-active .game-window-positioner [data-to-core-field] {
+  clip-path:inset(0)!important;white-space:nowrap!important;
+  text-shadow:0 1px 2px #000!important;
+}
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-field] {pointer-events:auto!important;}
+html.to-active .game-window-positioner [data-to-core-ping] {
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+  clip-path:inset(0)!important;
+}
+html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-ping] {pointer-events:auto!important;}
+html.to-active [data-to-core-tip-offset] {
+  translate:calc(var(--to-tip-bx,0px) + var(--to-tip-x,0px)) calc(var(--to-tip-by,0px) + var(--to-tip-y,0px)) var(--to-tip-bz,0px)!important;
+}
+html.to-active [data-to-core-tip-hidden] {visibility:hidden!important;pointer-events:none!important;}
 html.to-active .game-window-positioner [data-to-core-card] {
   box-sizing:border-box!important;position:absolute!important;left:0!important;top:0!important;
-  width:360px!important;height:38px!important;margin:0!important;padding:4px 6px!important;
+  width:360px!important;height:38px!important;margin:0!important;padding:4px 34px 4px 6px!important;
   background:var(--to-surface)!important;box-shadow:inset 0 0 0 1px #505359aa,0 4px 10px #0006!important;
   border:0!important;border-radius:0 0 8px 8px!important;display:grid!important;
   grid-template-rows:16px 10px!important;gap:4px!important;pointer-events:none!important;
@@ -955,6 +977,8 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
       for(const r of records) for(const n of [...r.addedNodes,...r.removedNodes]){
         if(n.nodeType!==1)continue;
         if(n.matches('[data-to-core-card]')||r.target.closest?.('[data-to-core-card]'))continue;
+        if((r.target.closest?.('.positioner.bottom')&&(n.matches('.lagmeter')||n.querySelector?.('.lagmeter')))||
+          (r.target.closest?.('.hud-container')&&n.matches('.map-name,.herogold,.herocredits'))){queueLayout();return;}
         if(r.target.closest?.('.bottom-panel-of-bottom-positioner')&&
            (n.matches(CORE_DISCOVERY)||(!r.target.closest?.('.usable-slot,.skill-usable-slot,.hp-indicator,.pointer-exp,.pointer-ttl')&&n.querySelector?.(CORE_DISCOVERY)))){queueLayout();return;}
         if(n.matches('.new-chat-window,.chat-input-wrapper')||n.querySelector?.('.new-chat-window,.chat-input-wrapper')){chatRefresh=true;queueLayout();return;}
@@ -1854,10 +1878,11 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
       else slots.push(rectAt(center+((i-8)%8)*(cell+gap)*scale,meter.bottom+(3+Math.floor((i-8)/8)*(cell+gap))*scale,cell*scale,cell*scale));
     }
     const mx=meter.width/360,my=meter.height/38;
-    const hp=rectAt(meter.left+6*mx,meter.top+4*my,348*mx,16*my);
-    const xp=rectAt(meter.left+6*mx,meter.top+24*my,283*mx,10*my);
-    const ttl=rectAt(meter.left+294*mx,xp.top,60*mx,10*my);
-    return {scale,profile:profileRect,meter,slots,hp,xp,ttl,left,top,width:fullW};
+    const hp=rectAt(meter.left+6*mx,meter.top+4*my,320*mx,16*my);
+    const xp=rectAt(meter.left+6*mx,meter.top+24*my,255*mx,10*my);
+    const ttl=rectAt(meter.left+266*mx,xp.top,60*mx,10*my);
+    const ping=rectAt(meter.left+330*mx,meter.top+6*my,26*mx,26*my);
+    return {scale,profile:profileRect,meter,slots,hp,xp,ttl,ping,left,top,width:fullW};
   }
   function coreMark(n,key,value=''){
     if(!n)return;
@@ -1865,6 +1890,7 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
     coreMarks.get(n).add(key);n.setAttribute(key,value);
   }
   function clearCore(removeCard=true){
+    clearCoreTips();
     coreValueObserver?.disconnect();coreValueObserver=null;
     coreStyleObserver?.disconnect();coreStyleObserver=null;
     coreSizeObserver?.disconnect();coreSizeObserver=null;
@@ -1940,6 +1966,220 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
     if(!active||!coreState||!Number.isFinite(x)||!Number.isFinite(y))return false;
     return coreTargets().some(n=>{const r=n.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;});
   }
+
+  // Identify the real HUD controls before any transformations. Retain the
+  // native elements (including purchase buttons and map type), never copy
+  // dynamic player data into new controls.
+  function coreProfileFields(profile){
+    const b=profile.getBoundingClientRect();
+    const text=n=>nativeValueText(n);
+    const norm=n=>{const r=n.getBoundingClientRect();return {x:(r.left+r.width/2-b.left)/b.width,y:(r.top+r.height/2-b.top)/b.height,w:r.width,h:r.height};};
+    const nodes=[...profile.querySelectorAll('*')].filter(n=>{
+      const r=norm(n),cs=getComputedStyle(n);
+      return r.w>2&&r.h>2&&r.w<b.width*.96&&r.h<b.height*.85&&cs.display!=='none'&&cs.visibility!=='hidden';
+    });
+    const leaves=nodes.filter(n=>text(n)&&![...n.children].some(c=>text(c)));
+    const numeric=n=>/^[+-]?\s*\d(?:[\d\s.,’']*\d)?\s*(?:g|k|m|b|t|kk|mln|mld|zł|sł|sl)?$/iu.test(text(n));
+    const used=new Set();
+    const independent=n=>!used.has(n)&&![...used].some(u=>u.contains(n)||n.contains(u));
+    const choose=(list,x,y)=>list.filter(independent).sort((a,b)=>{
+      const d=n=>{const p=norm(n);return Math.abs(p.x-x)+1.4*Math.abs(p.y-y);};return d(a)-d(b);
+    })[0];
+    const fields={};
+    const put=(name,n)=>{
+      if(!n||!independent(n))return;
+      // Lift only to a tight native tooltip owner containing the very
+      // same information; never use a shared row as a hover rectangle.
+      let root=n;
+      for(let p=n.parentElement;p&&p!==profile;p=p.parentElement){
+        if(!independent(p)||text(p)!==text(n))break;
+        const a=norm(n),q=norm(p);
+        if(q.w>Math.max(a.w*1.6,a.w+12)||q.h>Math.max(a.h*1.6,a.h+8))break;
+        if(p.matches('[tip-id],[data-tip-type],[title],.map-name,.herogold,.herocredits'))root=p;
+      }
+      fields[name]=root;used.add(root);
+    };
+    put('coords',choose(leaves.filter(n=>/^\(\s*\d+\s*,\s*\d+\s*\)$/.test(text(n))),.65,.5));
+    put('nick',choose(leaves.filter(n=>/\(\s*\d+\s*[a-ząćęłńóśźż]+\s*\)$/i.test(text(n))),.5,.15)
+      ||choose(leaves.filter(n=>norm(n).y<.38&&!numeric(n)&&text(n).length>2),.5,.15));
+    const middle=leaves.filter(n=>norm(n).y>.25&&norm(n).y<.78&&!numeric(n)&&text(n).length>1);
+    put('map',choose(leaves.filter(n=>n.closest('.map-name')&&!numeric(n)),.28,.5)
+      ||choose(middle.filter(n=>norm(n).x<.58),.28,.5));
+    put('world',choose(middle.filter(n=>norm(n).x>.60),.85,.5));
+    put('gold',choose(leaves.filter(n=>n.closest('.herogold')&&numeric(n)),.33,.84)
+      ||choose(leaves.filter(n=>numeric(n)&&norm(n).y>.55&&norm(n).x<.57),.33,.84));
+    put('credits',choose(leaves.filter(n=>n.closest('.herocredits')&&numeric(n)),.78,.84)
+      ||choose(leaves.filter(n=>numeric(n)&&norm(n).y>.55&&norm(n).x>=.57),.78,.84));
+    // Do not partially rearrange an unrecognized profile.
+    if(!['nick','map','coords','world','gold','credits'].every(k=>fields[k]))return {};
+    const controls=nodes.filter(n=>{
+      const r=norm(n),cl=typeof n.className==='string'?n.className:'';
+      return r.w>=8&&r.w<=36&&r.h>=8&&r.h<=36&&r.y>.52&&
+        (/plus|button|btn|add/i.test(cl)||n.matches('button,[role="button"]')||text(n)==='+');
+    });
+    put('plusGold',choose(controls.filter(n=>norm(n).x<.55),.23,.84));
+    put('plusCredits',choose(controls.filter(n=>norm(n).x>=.55),.59,.84));
+    const dot=choose(nodes.filter(n=>{const r=norm(n);return !text(n)&&r.x<.22&&r.y>.28&&r.y<.76&&r.w>=7&&r.w<=25&&r.h>=7&&r.h<=25;}),.1,.5);
+    put('dot',dot);
+    return fields;
+  }
+  function coreArrangeProfile(fields,b){
+    if(!fields.nick)return;
+    for(const n of [fields.gold,fields.credits]){
+      const shell=n.closest('.herogold,.herocredits');
+      if(shell&&shell!==n&&!Object.values(fields).includes(shell))coreMark(shell,'data-to-core-currency-shell');
+    }
+    // Disjoint, three-row cells. Numeric values and controls retain their
+    // proportions at the selected Core size; long labels shrink to fit.
+    const cells={
+      nick:[.03,.02,.94,.28],dot:[.02,.36,.065,.28],
+      map:[fields.dot ? .10:.03,.36,fields.dot ? .45:.52,.28],
+      coords:[.56,.36,.20,.28],world:[.77,.36,.21,.28],
+      plusGold:[.04,.69,.08,.28],gold:[fields.plusGold ? .13:.04,.69,fields.plusGold ? .35:.44,.28],
+      plusCredits:[.52,.69,.08,.28],credits:[fields.plusCredits ? .61:.52,.69,fields.plusCredits ? .35:.44,.28]
+    };
+    for(const [role,n] of Object.entries(fields)){
+      const [x,y,w,h]=cells[role],target=rectAt(b.left+b.width*x,b.top+b.height*y,b.width*w,b.height*h);
+      const r=n.getBoundingClientRect(),fit=Math.min(1,target.width/r.width,target.height/r.height);
+      if(!Number.isFinite(fit)||fit<=0)continue;
+      try{
+        coreMark(n,'data-to-core-field',role);
+        const labelW=r.width*fit,labelH=r.height*fit;
+        corePlace(n,rectAt(target.left+((role==='map')?0:(target.width-labelW)/2),target.top+(target.height-labelH)/2,labelW,labelH),'uniform');
+      }catch(_){ // A single unknown field must not disable the entire Core.
+        if(corePositions.has(n)){for(const k of CORE_KEYS)n.style.removeProperty(k);corePositions.delete(n);}
+        n.removeAttribute('data-to-core-pos');n.removeAttribute('data-to-core-field');
+      }
+    }
+  }
+  function coreNativePings(){
+    if(!game)return [];
+    return [...game.querySelectorAll('.interface-layer .positioner.bottom .lagmeter,.interface-layer .bottom-panel-of-bottom-positioner .lagmeter')].filter(n=>!n.closest(NOT_HUD));
+  }
+
+  // Native tooltip ownership remains in the game. Limit only the exact
+  // HUD experience tooltip to the visible EXP strip, and anchor a normal
+  // tooltip from an actual Core field to that field.
+  const CORE_TIP_SELECTOR='.tip-wrapper.normal-tip';
+  let coreTipObserver=null,coreTipDetailObserver=null,coreTipFrame=0,coreTipPointer=null;
+  const coreTipObserved=new Set();
+  let lastCorePointer=null;
+  const coreTipMoved=new Set();
+  function coreClearTip(n){
+    n.removeAttribute('data-to-core-tip-hidden');n.removeAttribute('data-to-core-tip-offset');
+    for(const k of ['bx','by','bz','x','y'])n.style.removeProperty('--to-tip-'+k);
+    coreTipMoved.delete(n);
+  }
+  function clearCoreTips(){
+    coreTipObserver?.disconnect();coreTipObserver=null;
+    coreTipDetailObserver?.disconnect();coreTipDetailObserver=null;coreTipObserved.clear();
+    if(coreTipFrame)cancelAnimationFrame(coreTipFrame);coreTipFrame=0;
+    if(coreTipPointer!==null){
+      document.removeEventListener('pointermove',coreTipMove,true);
+      document.removeEventListener('pointerover',coreTipMove,true);
+      document.removeEventListener('pointerleave',coreTipLeave,true);
+      window.removeEventListener('blur',coreTipLeave);
+    }
+    coreTipPointer=null;
+    for(const n of [...coreTipMoved])coreClearTip(n);
+  }
+  function coreTipQueue(){
+    if(!coreTipFrame)coreTipFrame=requestAnimationFrame(()=>{coreTipFrame=0;updateCoreTips();});
+  }
+  function coreTipMove(e){
+    coreTipPointer=lastCorePointer={x:e.clientX,y:e.clientY,target:e.target};
+    if(coreTipMoved.size||coreContainsPoint(e.clientX,e.clientY))coreTipQueue();
+  }
+  function coreTipLeave(e){
+    if(e?.type==='pointerleave'&&e.target!==document&&e.target!==document.documentElement)return;
+    coreTipPointer=lastCorePointer={x:-1,y:-1,target:null};coreTipQueue();
+  }
+  function coreTipAnchor(){
+    const s=coreState,p=coreTipPointer;
+    if(!s||!p)return null;
+    const contains=n=>{const r=n?.getBoundingClientRect();return r&&p.x>=r.left&&p.x<r.right&&p.y>=r.top&&p.y<r.bottom;};
+    const role=p.target?.closest?.('[data-to-core-hit],[data-to-core-field],[data-to-core-ping]');
+    if(!role||!game.contains(role)){
+      const xp=s.card.querySelector('.to-core-xp');
+      return contains(xp)&&p.target&&s.action.contains(p.target)?{role:'xp',node:xp}:null;
+    }
+    const type=role.getAttribute('data-to-core-hit');
+    const n=type==='hp'?s.card.querySelector('.to-core-health'):type==='xp'?s.card.querySelector('.to-core-xp'):type==='ttl'?s.card.querySelector('.to-core-ttl'):role;
+    return contains(n)?{role:type||role.getAttribute('data-to-core-field')||'ping',node:n}:null;
+  }
+  function coreAnchorTip(tip,anchor){
+    const r=tip.getBoundingClientRect(),a=anchor.getBoundingClientRect(),g=screenBox();
+    if(r.width<=0||r.height<=0)return;
+    const x=Math.max(g.left+4,Math.min((a.left+a.right-r.width)/2,g.right-r.width-4));
+    const y=a.bottom+r.height+8<=g.bottom?a.bottom+5:Math.max(g.top+4,a.top-r.height-5);
+    if(Math.abs(r.left-x)<1&&Math.abs(r.top-y)<1)return;
+    if(!tip.hasAttribute('data-to-core-tip-offset')){
+      const base=nativeTranslateParts(getComputedStyle(tip).translate);
+      for(let i=0;i<3;i++)tip.style.setProperty('--to-tip-b'+['x','y','z'][i],base[i]);
+      tip.setAttribute('data-to-core-tip-offset','');
+      coreTipMoved.add(tip);
+    }
+    const now=tip.getBoundingClientRect(),sc=moveScale(tip);
+    if(!sc)return;
+    tip.style.setProperty('--to-tip-x',((parseFloat(tip.style.getPropertyValue('--to-tip-x'))||0)+(x-now.left)/sc.x)+'px');
+    tip.style.setProperty('--to-tip-y',((parseFloat(tip.style.getPropertyValue('--to-tip-y'))||0)+(y-now.top)/sc.y)+'px');
+  }
+  function updateCoreTips(){
+    if(!active||!coreState||!coreTipPointer)return;
+    const anchor=coreTipAnchor();
+    for(const tip of [...coreTipMoved])if(!tip.isConnected||!rendered(tip))coreClearTip(tip);
+    for(const tip of document.querySelectorAll(CORE_TIP_SELECTOR)){
+      if(!rendered(tip)||tip.closest('.sticky-tips-layer')||tip.matches('.t_item,[data-type="t_item"]')||tip.querySelector('.item-head,.t_item'))continue;
+      const t=nativeValueText(tip),exp=/\b(?:Doświadczenie|Experience)\s*:/iu.test(t)&&/(?:poziomu|next level|to level)/iu.test(t);
+      if(exp&&anchor?.role!=='xp'){
+        // Do not suppress quest/item tips; this is the native HUD EXP text.
+        if(!tip.hasAttribute('data-to-core-tip-hidden')){tip.setAttribute('data-to-core-tip-hidden','');coreTipMoved.add(tip);}
+        continue;
+      }
+      if(tip.hasAttribute('data-to-core-tip-hidden'))tip.removeAttribute('data-to-core-tip-hidden');
+      if(!anchor||!visible(tip)){
+        if(coreTipMoved.has(tip))coreClearTip(tip);
+        continue;
+      }
+      // While hovering a native field only anchor its normal tooltip,
+      // never a pinned tooltip, inventory tip, or other window.
+      if(exp||anchor.role!=='xp')coreAnchorTip(tip,anchor.node);
+      else if(coreTipMoved.has(tip))coreClearTip(tip);
+    }
+  }
+  function watchCoreTips(){
+    if(typeof MutationObserver!=='function')return;
+    coreTipPointer=lastCorePointer||{x:-1,y:-1,target:null};
+    if(lastCorePointer)coreTipPointer={...lastCorePointer,target:document.elementFromPoint(lastCorePointer.x,lastCorePointer.y)};
+    document.addEventListener('pointermove',coreTipMove,{capture:true,passive:true});
+    document.addEventListener('pointerover',coreTipMove,{capture:true,passive:true});
+    document.addEventListener('pointerleave',coreTipLeave,true);
+    window.addEventListener('blur',coreTipLeave);
+    const observeTips=()=>{
+      for(const tip of [...coreTipObserved])if(!tip.isConnected)coreTipObserved.delete(tip);
+      for(const tip of document.querySelectorAll(CORE_TIP_SELECTOR))if(!coreTipObserved.has(tip)){
+        coreTipObserved.add(tip);
+        coreTipDetailObserver.observe(tip,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','style','hidden']});
+      }
+    };
+    coreTipDetailObserver=new MutationObserver(()=>{if(active&&coreState)coreTipQueue();});
+    coreTipObserver=new MutationObserver(records=>{
+      if(!active||!coreState)return;
+      if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(CORE_TIP_SELECTOR)||n.querySelector(CORE_TIP_SELECTOR))))){
+        // Recreate the narrow observation set when NI replaces its tips.
+        coreTipDetailObserver.disconnect();coreTipObserved.clear();observeTips();coreTipQueue();
+      }
+    });
+    // Do not observe style mutations on the map or chat. Only observe
+    // normal tips directly, with child-list discovery outside their layer.
+    observeTips();
+    coreTipObserver.observe(document.body,{subtree:true,childList:true});
+  }
+
+  function coreMeasurable(n){
+    if(!n?.isConnected||!n.getClientRects().length)return false;
+    const r=n.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(n).display!=='none';
+  }
   function coreSource(action){
     const wrapper=action.querySelector('.hp-indicator-wrapper'),indicator=action.querySelector('.hp-indicator');
     return {hpNode:action.querySelector('.hp-indicator .hpp,.hp-indicator-wrapper .hpp'),
@@ -1988,7 +2228,7 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
   }
   function watchCoreGeometry(action,profile){
     if(typeof ResizeObserver==='function'){
-      const nodes=[profile,action,...action.querySelectorAll(CORE_DISCOVERY)].filter(n=>!n.matches('.hpp,.hp-indicator,.pointer-exp,.pointer-ttl,.usable-slot,.skill-usable-slot'));
+      const nodes=[profile,action,...coreNativePings(),...Object.values(coreState?.fields||{}),...action.querySelectorAll(CORE_DISCOVERY)].filter(n=>!n.matches('.hpp,.hp-indicator,.pointer-exp,.pointer-ttl,.usable-slot,.skill-usable-slot'));
       const signature=n=>[n.offsetWidth,n.offsetHeight,n.getClientRects().length].join('/');
       const known=new Map(nodes.map(n=>[n,signature(n)]));
       coreSizeObserver=new ResizeObserver(entries=>{
@@ -2000,7 +2240,7 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
       for(const n of known.keys())coreSizeObserver.observe(n);
     }
     if(typeof MutationObserver==='function'){
-      const aux=[...action.querySelectorAll('.slots,.skill-usable-slots,.battle-bars-wrapper,.lagmeter')];
+      const aux=[...new Set([...action.querySelectorAll('.slots,.skill-usable-slots,.battle-bars-wrapper'),...coreNativePings()])];
       const shown=new Map(aux.map(n=>[n,visible(n)]));
       coreStyleObserver=new MutationObserver(records=>{
         if(!active)return;
@@ -2026,7 +2266,7 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
   function coreMoveComposite(offset){
     if(!coreState)return;
     const old=coreState.offset,dx=offset.x-old.x,dy=offset.y-old.y;
-    coreShift(coreState.profile,dx,dy);coreShift(coreState.action,dx,dy);
+    for(const n of coreState.roots)coreShift(n,dx,dy);
     coreState.offset={...offset};
   }
   function installCore(){
@@ -2046,11 +2286,14 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
     if([source.hpHit,source.xpHit].some(n=>n&&(slots.some(slot=>n.contains(slot))||n.querySelector('.battle-bars-wrapper,.skill-usable-slots,.lagmeter')))){
       clearCore();watchCoreGeometry(action,profile);coreStatus='Core: zachowano oryginalny HUD (wspólne kontrolki NI)';return null;
     }
+    const fields=coreProfileFields(profile);
+    const pings=coreNativePings().filter(visible);
     const plan=coreLayoutPlan(screenBox(),profile.getBoundingClientRect(),cfg.coreScale,slots.length);
     try{
       coreMark(profile,'data-to-core-root','profile');
       coreMark(action,'data-to-core-root','action');
       corePlace(profile,plan.profile,'uniform');
+      coreArrangeProfile(fields,plan.profile);
       corePlace(action,rectAt(plan.left,plan.top,0,0),'move');
       const card=makeCoreCard(action);
       corePlace(card,plan.meter);
@@ -2069,39 +2312,51 @@ html.to-active .game-window-positioner [data-to-core-card][data-to-core-low] .to
       // Original HP / EXP / TTL surfaces continue to receive native hover
       // and click events. Only their old pictures are made transparent.
       // No assumptions about the hero's server-side data or item requests.
-      const hits=[[source.hpHit,plan.hp],[source.xpHit,plan.xp],[source.xpNode,plan.xp],[source.ttlNode,plan.ttl]];
-      for(const [n,r] of hits)if(n){
-        coreMark(n,'data-to-core-hit');
-        if(rendered(n))corePlace(n,r);
+      for(const shell of action.querySelectorAll('.bottom-panel-pointer-bg'))coreMark(shell,'data-to-core-pointer-shell');
+      const hits=[[source.hpHit,plan.hp,'hp'],[source.xpHit,plan.xp,'xp'],[source.xpNode,plan.xp,'xp'],[source.ttlNode,plan.ttl,'ttl']];
+      for(const [n,r,role] of hits)if(n){
+        if(coreMeasurable(n))corePlace(n,r);
+        coreMark(n,'data-to-core-hit',role);
       }
-      const extra=[];
-      const aux=[...action.querySelectorAll('.skill-usable-slots,.battle-bars-wrapper,.lagmeter')].filter(n=>visible(n)&&!n.contains(source.hpHit)&&!slots.some(s=>n.contains(s)||s.contains(n)));
+      const extra=[],roots=[profile,action];
+      // The lagmeter is often a sibling of the bottom action root in NI.
+      // Move the real ping indicator to its own reserved area in the meter.
+      const ping=pings.find(n=>action.contains(n))||pings[0];
+      if(ping){
+        try{
+          const icon=ping.querySelector('.lag');
+          corePlace(ping,plan.ping,'uniform');
+          if(coreMeasurable(icon)){
+            // Some NI builds place the sprite outside the lagmeter box;
+            // align the actual sprite too, not only its enclosing element.
+            try{corePlace(icon,ping.getBoundingClientRect(),'uniform');}
+            catch(_){if(corePositions.has(icon)){for(const k of CORE_KEYS)icon.style.removeProperty(k);corePositions.delete(icon);}icon.removeAttribute('data-to-core-pos');}
+          }
+          coreMark(ping,'data-to-core-ping');
+          extra.push(ping);if(!action.contains(ping)&&!profile.contains(ping))roots.push(ping);
+        }catch(_){
+          if(corePositions.has(ping)){for(const k of CORE_KEYS)ping.style.removeProperty(k);corePositions.delete(ping);}
+          ping.removeAttribute('data-to-core-pos');
+        }
+      }
+      const aux=[...action.querySelectorAll('.skill-usable-slots,.battle-bars-wrapper')].filter(n=>visible(n)&&!n.contains(source.hpHit)&&!slots.some(s=>n.contains(s)||s.contains(n)));
       let nextY=Math.max(plan.meter.bottom,...plan.slots.map(r=>r.bottom))+4*plan.scale;
       // Preserve battle energy/mana, alternate actions and the real lagmeter.
       for(const n of aux.filter(n=>!aux.some(m=>m!==n&&m.contains(n)))){
         const native=n.getBoundingClientRect();
         const scale=Math.min(plan.scale,(plan.width-8)/native.width);
         const w=native.width*scale,h=native.height*scale;
-        if(n.matches('.lagmeter')){
-          const last=plan.slots[Math.min(7,plan.slots.length-1)];
-          const right=last?.right??plan.meter.right;
-          const wingBottom=last?.bottom??plan.meter.bottom;
-          const fits=wingBottom+3*plan.scale+h<=plan.meter.bottom;
-          corePlace(n,rectAt(right-w,fits?wingBottom+3*plan.scale:nextY,w,h),'uniform');
-          if(!fits)nextY+=h+3*plan.scale;
-        }else{
-          corePlace(n,rectAt((plan.profile.left+plan.profile.right-w)/2,nextY,w,h),'uniform');
-          nextY+=h+3*plan.scale;
-        }
+        corePlace(n,rectAt((plan.profile.left+plan.profile.right-w)/2,nextY,w,h),'uniform');
+        nextY+=h+3*plan.scale;
         extra.push(n);
       }
-      coreState={profile,action,card,slots,extra,scale:plan.scale,offset:{x:0,y:0}};
+      coreState={profile,action,card,slots,extra,roots,fields,scale:plan.scale,offset:{x:0,y:0}};
       const b=coreBounds(),saved=cfg.offsets.core;
       if(!b)throw Error('Niewidoczny Core');
       if(saved)coreMoveComposite(clampDelta(b,saved.x,saved.y));
-      refreshCoreValues();watchCoreValues(action);watchCoreGeometry(action,profile);
+      refreshCoreValues();watchCoreValues(action);watchCoreGeometry(action,profile);watchCoreTips();
       coreStatus='Core aktywny · '+Math.round(plan.scale*100)+'%';
-      return [profile,action];
+      return roots;
     }catch(_){
       clearCore();watchCoreValues(action);watchCoreGeometry(action,profile);
       coreStatus='Core: zachowano oryginalny HUD (inny układ NI)';

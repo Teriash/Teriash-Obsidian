@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.7 (alpha)
+# Teriash Obsidian — v0.2.8 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -24,7 +24,8 @@ Połączony pływający HUD w górnej, środkowej części ekranu:
 - Zamiast kuli życia: poziomy czerwony pasek HP z bieżącym procentem,
   poniżej fioletowy EXP i natywny czas TTL; przy niskim HP delikatne ostrzeżenie.
 - Cztery natywne sloty skrótów po lewej i cztery po prawej. Pozostałe widoczne
-  kontrolki (np. ping i paski walki) zachowane jako dodatkowe elementy Core.
+  kontrolki (np. paski walki) zachowane jako dodatkowe elementy Core.
+- Natywny ping w osobnym polu po prawej stronie pasków HP/EXP.
 - Ustawienie **Rozmiar Core** (65–135%, domyślnie 100%) skaluje cały moduł.
   Jeśli ekran jest zbyt wąski, rozmiar faktyczny może być automatycznie mniejszy.
 - W trybie **Przesuwaj panele** uchwyt „Obsidian Core” przesuwa cały zestaw.
@@ -400,3 +401,23 @@ fizycznego przesuwania — wymaga potwierdzenia po instalacji.
   wartości i przejścia do starego HUD-u. Kod powiększania mapy niezmieniony.
   Wersja alpha: nie uruchomiono w zalogowanej grze, dlatego wygląd,
   przeciąganie przedmiotów do skrótów i działanie tooltipów wymagają testu w NI.
+
+
+## Zmiany w v0.2.8 — podpowiedzi i porządek Core
+- Rzeczywiste, niewidoczne powierzchnie HP, EXP i TTL mają granice odpowiadające
+  nowym paskom; także bardzo cienki natywny pasek EXP zostaje przeniesiony.
+- Oryginalny tooltip doświadczenia jest kotwiczony przy widocznym pasku EXP
+  i nie jest wyświetlany po najechaniu poza niego. Normalne podpowiedzi nad
+  rozpoznanymi polami Core są wyrównywane do ich rzeczywistych prostokątów.
+- Wskaźnik pingu (również gdy w NI jest oddzielony od dolnego HUD-u) ma miejsce
+  po prawej stronie centralnych pasków i jest przesuwany razem z Core.
+- Rozpoznane natywne pola profilu są ułożone w trzech osobnych rzędach:
+  nick; mapa, współrzędne, świat; złoto i SŁ z przyciskami. Jeżeli nie uda się
+  rozpoznać wszystkich sześciu pól, pozostaje oryginalny układ profilu.
+- Bez zmian: ustawienia skali, pełna mapa, czat, ekwipunek, torby,
+  statystyki i osłona natywnego upuszczania przedmiotów.
+- Testy lokalne: składnia JS i symulacja części UI, w tym 4-pikselowy
+  natywny pasek EXP, wyznaczanie pola najechania, rozłączne pola profilu,
+  ping poza akcjami, wspólne przesuwanie, zapis, skala i powrót do natywnego
+  HUD-u. Zalogowany klient NI nie był dostępny do testów; konieczna jest
+  weryfikacja faktycznych tooltipów i wyglądu w grze.
