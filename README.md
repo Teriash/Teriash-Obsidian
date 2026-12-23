@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.12 (alpha)
+# Teriash Obsidian — v0.2.13 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -16,6 +16,28 @@ Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
 `@updateURL` i `@downloadURL` oraz odpowiednio link instalacyjny. Adresy aktualizacji
 w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
+
+## Zmiany w v0.2.13 — poprawka interakcji skrótów i EXP
+- Na podstawie raportu diagnostycznego: nakładka `.slots-area-tip` obejmowała
+  całe cztery skróty i zasłaniała prawdziwe widoki przedmiotów. W trybie Core
+  przepuszcza teraz kursor do natywnych slotów i przedmiotów, również podczas
+  inicjowania przeciągania. Po pierwszej klatce gestu przywracana jest natywna
+  obsługa celu upuszczania. Ogólna podpowiedź pustych skrótów jest wyłączona
+  w trybie Core podczas zwykłego najechania.
+- Natywne bloki EXP w NI miały w raporcie rozmiar 0 × 0 mimo aktywnych
+  natywnych powiązań tooltipów i widocznych wymiarów ich dzieci. Skrypt
+  nadaje realnym elementom tooltipów powierzchnię dokładnie na fioletowym
+  pasku, pozostawiając zerowej wysokości kontener bez zmian. Nie tworzy
+  nowych tooltipów i nie oblicza zastępczych wartości doświadczenia.
+- Nie zmieniono układu, skali, zapisanych pozycji HP, skrótów, mapy,
+  ekwipunku, czatu ani innych widgetów. W razie błędu EXP panel Core
+  pozostaje aktywny.
+
+Weryfikacja: poprawna składnia JS i 13 symulacji uruchomienia Core, w tym
+struktura EXP z raportu, brak paska, błąd jednej lub obu części i ukryty
+natywny pasek. Geometria Core i skrótów identyczna z v0.2.12; reguły CSS
+nakładki zweryfikowane statycznie. Nie testowano przeciągania ani tooltipów
+w zalogowanym kliencie gry.
 
 ## Zmiany w v0.2.12 — przywrócenie Core
 - Przywrócono algorytm rozmieszczania górnego połączonego HUD-u, slotów

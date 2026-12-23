@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.12
+// @version      0.2.13
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.12';
+  const VERSION = '0.2.13';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -861,6 +861,36 @@ html.to-active body .game-window-positioner [data-to-core-xp-owner][data-to-core
 }
 html.to-active body .game-window-positioner [data-to-core-xp-owner] {
   opacity:1!important;z-index:5!important;
+}
+/* NI's .exp-progress tip owners can have zero width AND height, with
+   absolutely positioned artwork in a zero-height wrapper. Give the
+   actual tip owners a measurable box without changing wrapper flow.
+   corePlace then scales/translates this box onto the visual EXP strip. */
+html.to-active body .game-window-positioner [data-to-core-xp-shell][data-to-core-xp-shell] {
+  opacity:1!important;pointer-events:none!important;overflow:visible!important;
+  background:none!important;box-shadow:none!important;clip-path:none!important;
+}
+html.to-active body .game-window-positioner [data-to-core-xp-shell] [data-to-core-xp-surface][data-to-core-xp-surface] {
+  box-sizing:border-box!important;width:250px!important;height:18px!important;
+  min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+  opacity:1!important;z-index:5!important;overflow:visible!important;clip-path:none!important;
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+  pointer-events:none!important;
+}
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-xp-shell] [data-to-core-xp-surface][data-to-core-xp-surface] {
+  pointer-events:auto!important;
+}
+html.to-active body .game-window-positioner [data-to-core-xp-shell] [data-to-core-xp-surface] :is(.progress,.overlay,.inner),
+html.to-active body .game-window-positioner [data-to-core-xp-shell] [data-to-core-xp-surface] :is(.progress,.overlay,.inner) * {
+  opacity:0!important;pointer-events:none!important;
+}
+/* The generic empty-shortcut hint is a separate, full-wing overlay,
+   not a child of the occupied slot. It was above the real item even
+   with the item's own z-index raised. Let hover/press reach the native
+   slot/item; restore the original receiver only after drag initiation. */
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-root="action"] .slots-area-tip,
+html.to-active body .game-window-positioner [data-to-core-root="action"]:has([data-to-core-shortcut-origin]) .slots-area-tip {
+  pointer-events:none!important;
 }
 html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-plane] {
   pointer-events:none!important;
@@ -2679,12 +2709,49 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       noteCoreIssue(label);return false;
     }
   }
+  function coreZeroExperienceOwners(shell){
+    // Use real native tooltip owners, not the percentage-only label.
+    // A native absolutely positioned overlay is evidence of a live bar
+    // even when the owner and its structural wrapper have a 0px height.
+    if(!shell||!shell.isConnected||!shell.getClientRects().length)return [];
+    const cs=getComputedStyle(shell);
+    if(cs.visibility==='hidden'||cs.display==='none')return [];
+    return [...shell.querySelectorAll('.exp-progress[tip-id],.exp-progress[data-tip-type]')].map(n=>{
+      const st=getComputedStyle(n);
+      if(!n.isConnected||st.display==='none'||st.visibility==='hidden'||!['absolute','fixed'].includes(st.position))return null;
+      const art=[...n.querySelectorAll('.overlay,.progress')].find(m=>coreMeasurable(m)&&getComputedStyle(m).visibility!=='hidden');
+      return art?{n,r:art.getBoundingClientRect()}:null;
+    }).filter(Boolean).sort((a,b)=>a.r.left-b.r.left);
+  }
+  function placeZeroCoreExperience(shell,owners,target){
+    coreMark(shell,'data-to-core-xp-shell');
+    const total=owners.reduce((v,o)=>v+o.r.width,0);
+    if(!total)throw Error('Brak geometrii natywnego EXP');
+    let offset=0,placed=0;
+    for(const {n,r} of owners){
+      const w=target.width*r.width/total,part=rectAt(target.left+offset,target.top,w,target.height);
+      offset+=w;
+      const ok=tryCorePart('EXP: nie udało się dopasować natywnego hitboxa',()=>{
+        coreMark(n,'data-to-core-xp-surface');
+        corePlace(n,part);
+        coreMark(n,'data-to-core-hit','xp');
+      });
+      if(ok)placed++;
+      else coreMark(n,'data-to-core-xp-unavailable');
+    }
+    if(!placed)coreMark(shell,'data-to-core-xp-unavailable');
+  }
   function placeCoreExperience(source,hits,target){
     const shell=source.xpHit;
     if(source.xpNode&&source.xpNode!==shell&&(!shell||!source.xpNode.contains(shell)))coreMark(source.xpNode,'data-to-core-xp-label');
-    // Max-level characters (and the loading frames between characters)
-    // can expose a hidden or zero-size native XP wrapper. The Core's
-    // visual EXP meter still works with the native percentage/placeholder.
+    // A zero-size structural wrapper is normal in NI: the two actual
+    // native tip owners may also be zero-size, with measurable children.
+    // Keep the wrapper in place, and move only those actual native owners.
+    const zeroOwners=coreZeroExperienceOwners(shell);
+    if(zeroOwners.length&&(!coreMeasurable(shell)||zeroOwners.some(o=>!coreMeasurable(o.n)))){
+      placeZeroCoreExperience(shell,zeroOwners,target);return;
+    }
+    // A genuinely absent/hidden bar remains optional, including on load.
     if(!shell||!coreMeasurable(shell)||getComputedStyle(shell).visibility==='hidden'){
       if(shell)coreMark(shell,'data-to-core-xp-unavailable');
       noteCoreIssue('EXP: brak widocznego natywnego paska');
