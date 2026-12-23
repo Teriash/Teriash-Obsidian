@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.14
+// @version      0.2.15
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
-// @homepageURL  https://github.com/Teriash/obsidian-theme
-// @updateURL    https://raw.githubusercontent.com/Teriash/obsidian-theme/main/teriash-obsidian.user.js
-// @downloadURL  https://raw.githubusercontent.com/Teriash/obsidian-theme/main/teriash-obsidian.user.js
+// @homepageURL  https://github.com/Teriash/Teriash-Obsidian
+// @updateURL    https://raw.githubusercontent.com/Teriash/Teriash-Obsidian/main/teriash-obsidian.user.js
+// @downloadURL  https://raw.githubusercontent.com/Teriash/Teriash-Obsidian/main/teriash-obsidian.user.js
 // @match        https://*.margonem.pl/*
 // @match        https://*.margonem.com/*
 // @exclude      https://forum.margonem.pl/*
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.14';
+  const VERSION = '0.2.15';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';

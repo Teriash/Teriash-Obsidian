@@ -1,21 +1,28 @@
-# Teriash Obsidian — v0.2.14 (alpha)
+# Teriash Obsidian — v0.2.15 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
 grafiki przedmiotów, ikony, stany pingu, typów map i wyborów łupu.
 
 ## Instalacja z GitHuba
-1. Rozpakuj ZIP. Utwórz **osobne** publiczne repozytorium `Teriash/obsidian-theme` (gałąź `main`).
-2. Wgraj `teriash-obsidian.user.js` i `README.md` bez dodatkowego podfolderu.
-3. Wyłącz **Teriash Themes / Galaxy** w Tampermonkey.
-4. Po wgraniu pliku otwórz:
-   https://www.tampermonkey.net/script_installation.php#url=https://github.com/Teriash/obsidian-theme/raw/refs/heads/main/teriash-obsidian.user.js
-5. Zatwierdź instalację i odśwież grę na NI.
 
-Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
-`@updateURL` i `@downloadURL` oraz odpowiednio link instalacyjny. Adresy aktualizacji
-w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
-Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
+1. Rozpakuj ZIP i wgraj oba pliki do głównego katalogu publicznego repozytorium
+   `Teriash/Teriash-Obsidian`, na gałąź `main`, zastępując poprzednie wersje.
+2. Wyłącz **Teriash Themes / Galaxy** w Tampermonkey.
+3. Otwórz aktualny adres instalacji:
+   https://raw.githubusercontent.com/Teriash/Teriash-Obsidian/main/teriash-obsidian.user.js
+4. Zatwierdź instalację lub aktualizację w Tampermonkey i odśwież grę.
+
+**Ważne:** w wersjach do v0.2.14 adresy automatycznych aktualizacji
+wskazywały na nieprawidłową nazwę repozytorium. Zainstaluj v0.2.15 ręcznie
+z powyższego linku, aby naprawić również zapisane metadane aktualizacji.
+Kolejne wersje publikuj pod identyczną nazwą pliku, zwiększając numer
+`@version`. W Tampermonkey pozostaw włączone sprawdzanie aktualizacji.
+
+## Zmiany w v0.2.15 — adresy aktualizacji
+- Poprawiono `@homepageURL`, `@updateURL` i `@downloadURL` na faktyczne
+  repozytorium `Teriash/Teriash-Obsidian`.
+- Bez zmian wyglądu, funkcji i zapisanych ustawień z v0.2.14.
 
 ## Zmiany w v0.2.14 — wyszukiwarki i sklep
 - Usunięto z ustawień sekcję pełnej mapy, pomiar czasu układu oraz przycisk
