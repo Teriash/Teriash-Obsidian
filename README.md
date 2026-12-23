@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.10 (alpha)
+# Teriash Obsidian — v0.2.11 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -16,6 +16,32 @@ Jeśli repozytorium ma inną nazwę, zmień w nagłówku skryptu `@homepageURL`,
 `@updateURL` i `@downloadURL` oraz odpowiednio link instalacyjny. Adresy aktualizacji
 w pierwszym wydaniu zakładają powyższą nazwę repozytorium, które trzeba utworzyć.
 Można też od razu zainstalować kod lokalnie przez Tampermonkey, bez GitHuba.
+
+## Zmiany w v0.2.11
+- Zajęte skróty: nakładka pustego slotu nie przechwytuje myszy nad faktycznym
+  przedmiotem. Oryginalny widok przedmiotu pozostaje interaktywny również
+  po naciśnięciu przycisku myszy. Podczas przeciągania natywne odbiorniki
+  upuszczania są przywracane. Nie zmieniono logiki ani żądań gry.
+- Obsługiwane są przedmioty wewnątrz slotów, osobne warstwy przedmiotów
+  i kontenery posiadające natywne powiązanie z przedmiotem. Zajętość
+  odświeża się po zmianie zawartości i zakończeniu przeciągania.
+- EXP: natywny pasek, jego poszczególne części i właściciele tooltipów
+  zachowują interaktywność oraz widoczność dla systemu zdarzeń.
+  Przezroczysta jest jedynie grafika, a pod spodem pozostaje fioletowy
+  pasek Core. Nie generujemy własnych wartości doświadczenia.
+- Jednorazowy przycisk **Diagnostyka skrótów / EXP** w ustawieniach
+  przygotowuje lokalny raport prostokątów, rzeczywistych hitboxów
+  i kolejności warstw. W razie problemu skopiuj zaznaczony raport Ctrl+C
+  i wklej go w rozmowie. Raport nie zawiera nazw postaci, przedmiotów,
+  identyfikatorów przedmiotów ani treści czatu; nie jest nigdzie wysyłany.
+- Zachowano pozostałe poprawki v0.2.10 oraz ustawienia i pełną mapę.
+
+Kontrola składni JavaScript i test symulacyjny: zajęte i puste sloty,
+osobne i zagnieżdżone widoki przedmiotów, ochrona pierwszej klatki
+naciśnięcia, odświeżanie po przeciąganiu i przywracanie natywnych
+znaczników, wyrównanie natywnych właścicieli tooltipów EXP.
+Nie testowano w zalogowanym kliencie Margonem; faktyczne działanie
+tooltipów i przeciągania w używanej wersji NI wymaga weryfikacji.
 
 ## Zmiany w v0.2.10
 - Okresowa natywna zagadka ma pierwszeństwo warstwy nad Obsidian Core.

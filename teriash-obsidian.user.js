@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.10
+// @version      0.2.11
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/obsidian-theme
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.10';
+  const VERSION = '0.2.11';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -52,7 +52,8 @@
   const ACTION_PARTS = '.hp-indicator-wrapper,.hp-indicator,.exp-bar-wrapper,.bottom-panel-pointer-bg,.slots,.skill-usable-slots,.lagmeter,.battle-bars-wrapper';
   const RIDDLE_UI = '.riddle-window,.riddle-widget,.riddle-container,.captcha-window,.captcha-widget,.captcha-container,[data-to-riddle-window]';
   const NOT_HUD = '.border-window,.loot-window,.shop-wrapper,.tip-wrapper,.dialogue-window,.popup-menu,'+RIDDLE_UI;
-  const SHORTCUT_ITEMS = '.usable-item-container,.bottomItem,.usable-item-container .item';
+  const SHORTCUT_LIVE = '.bottomItem,.usable-item-container.item,.usable-slot.item,.skill-usable-slot.item,.usable-item-container .item,.usable-slot .item,.skill-usable-slot .item';
+  const SHORTCUT_ITEMS = '.usable-item-container,'+SHORTCUT_LIVE;
   const DRAG_HELPER = '.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item';
   const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,panelLayoutVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null,coreEnabled:true,coreScale:100,dockEnabled:true,dockScale:100,dockOpacity:88,dockFolded:{}};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
@@ -827,41 +828,69 @@ html.to-active .game-window-positioner [data-to-core-root="action"] [data-to-cor
 }
 html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-slot],
 html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-hit] {pointer-events:auto!important;}
-html.to-active .game-window-positioner [data-to-core-hit] {
+html.to-active .game-window-positioner [data-to-core-hit]:not([data-to-core-hit="xp"]) {
   opacity:0!important;
   clip-path:inset(0)!important;
   overflow:hidden!important;
 }
-/* The percentage label is a value source, not the detailed native EXP
-   tooltip owner. The native progress bars alone receive XP hover. */
+/* Keep the *actual* XP wrapper and its native tooltip owners visible to
+   the input system. Only remove the artwork: the Core card paints the bar.
+   Do not give the percentage-only label or its graphics the hover area. */
 html.to-active body .game-window-positioner [data-to-core-xp-label][data-to-core-xp-label],
 html.to-active body .game-window-positioner [data-to-core-xp-label][data-to-core-xp-label] * {
   opacity:0!important;pointer-events:none!important;
 }
-html.to-active body .game-window-positioner [data-to-core-xp-shell] {
-  opacity:0!important;pointer-events:none!important;
-  overflow:visible!important;
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native] {
+  opacity:1!important;pointer-events:auto!important;overflow:visible!important;
+  clip-path:none!important;z-index:12!important;
 }
-html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-hit="xp"] {
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native],
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native] :not(.tip-wrapper,.tip-wrapper *) {
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+  border-image:none!important;color:transparent!important;text-shadow:none!important;outline:none!important;
+}
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native]::before,
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native]::after,
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native] :not(.tip-wrapper,.tip-wrapper *)::before,
+html.to-active body .game-window-positioner [data-to-core-xp-native][data-to-core-xp-native] :not(.tip-wrapper,.tip-wrapper *)::after {
+  background:none!important;box-shadow:none!important;border-color:transparent!important;
+}
+html.to-active body .game-window-positioner [data-to-core-xp-native] :is(.exp-progress,.progress,.overlay,[tip-id],[data-tip-type]):not(.pointer-exp,.pointer-exp *,.tip-wrapper,.tip-wrapper *),
+html.to-active body .game-window-positioner [data-to-core-xp-owner][data-to-core-xp-owner] {
   pointer-events:auto!important;
+}
+html.to-active body .game-window-positioner [data-to-core-xp-owner] {
+  opacity:1!important;z-index:5!important;
 }
 html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-plane] {
   pointer-events:none!important;
 }
-html.to-active body .game-window-positioner [data-to-core-item-plane] {
-  z-index:4!important;
+html.to-active body .game-window-positioner [data-to-core-item-plane][data-to-core-item-plane],
+html.to-active body .game-window-positioner [data-to-core-shortcut-front][data-to-core-shortcut-front] {
+  z-index:12!important;
 }
-/* Keep the actual shortcut item and the native blank slot in the same
-   place and allow real item hover/drag instead of the empty-slot hint. */
-html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-host]:not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)),
-html.to-active:not(.to-item-hold) body .game-window-positioner :is([data-to-core-slot],[data-to-core-slot-unit],[data-to-core-item-host]) :is(.usable-item-container,.bottomItem,.item):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item) *) {
+/* Real item views must retain mouse input even while the pointer is held.
+   The empty-slot overlay only goes click-through when an actual item is
+   present. During a drag its native drop surface is available again. */
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-slot-occupied][data-to-core-slot-occupied]:not([data-to-core-shortcut-live]),
+html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-slot-occupied][data-to-core-slot-occupied] :not([data-to-core-shortcut-live],[data-to-core-shortcut-live] *),
+html.to-active body .game-window-positioner [data-to-core-shortcut-origin][data-to-core-shortcut-origin]:not([data-to-core-shortcut-live]),
+html.to-active body .game-window-positioner [data-to-core-shortcut-origin][data-to-core-shortcut-origin] :not([data-to-core-shortcut-live],[data-to-core-shortcut-live] *) {
+  pointer-events:none!important;
+}
+html.to-active body .game-window-positioner [data-to-core-shortcut-live][data-to-core-shortcut-live]:not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item) *),
+html.to-active body .game-window-positioner [data-to-core-shortcut-live][data-to-core-shortcut-live] :is(.item,.bottomItem,[tip-id],[data-tip-type],.usable-item-container):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item) *) {
+  pointer-events:auto!important;z-index:13!important;
+}
+html.to-active body .game-window-positioner [data-to-core-item-host]:not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)),
+html.to-active body .game-window-positioner :is([data-to-core-slot],[data-to-core-slot-unit],[data-to-core-item-host]) :is(.usable-item-container,.bottomItem,.item):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item)):not(:is(.ui-draggable-dragging,.dragged-item,.drag-helper,.item-dragging,.dragging-item,.dragging.item) *) {
   pointer-events:auto!important;
 }
-html.to-active:not(.to-item-hold) body .game-window-positioner [data-to-core-item-host],
-html.to-active:not(.to-item-hold) body .game-window-positioner :is([data-to-core-slot],[data-to-core-slot-unit],[data-to-core-item-host]) :is(.bottomItem,.usable-item-container) {
+html.to-active body .game-window-positioner [data-to-core-item-host],
+html.to-active body .game-window-positioner :is([data-to-core-slot],[data-to-core-slot-unit],[data-to-core-item-host]) :is(.bottomItem,.usable-item-container) {
   z-index:4!important;
 }
-html.to-active .game-window-positioner [data-to-core-hit][data-to-unclip] {overflow:hidden!important;}
+html.to-active .game-window-positioner [data-to-core-hit][data-to-unclip]:not([data-to-core-hit="xp"]) {overflow:hidden!important;}
 html.to-active:not(.to-item-hold) .game-window-positioner [data-to-core-pointer-shell] {pointer-events:none!important;}
 html.to-active .game-window-positioner [data-to-core-pointer-shell] {background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
 html.to-active .game-window-positioner [data-to-core-currency-shell] {
@@ -1186,8 +1215,11 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
           continue;
         }
         if(cfg.coreEnabled&&t.closest('.bottom-panel-of-bottom-positioner,.positioner.bottom')&&
-           !t.closest('[data-to-core-slot-unit],[data-to-core-slot],[data-to-core-item-host],.item')&&
-           elements.some(n=>n.matches(SHORTCUT_ITEMS)||n.matches('.item')&&t.closest('.usable-item-container')||n.childElementCount&&n.querySelector(SHORTCUT_ITEMS))){queueLayout();return;}
+           !t.closest('.item,.bottomItem')&&
+           elements.some(n=>n.matches(SHORTCUT_ITEMS)||n.matches('.item')&&t.closest('.usable-item-container,.usable-slot,.skill-usable-slot')||n.childElementCount&&n.querySelector(SHORTCUT_ITEMS))){
+          if(coreState&&t.closest('[data-to-core-slot-unit],[data-to-core-slot],[data-to-core-item-host]'))queueShortcutHits();
+          else{queueLayout();return;}
+        }
         if(t.closest('.usable-slot,.skill-usable-slot,.hp-indicator,.pointer-exp,.pointer-ttl,.item,.eq-slot,.widget-button,[data-to-dock]'))continue;
         if(t.closest('.bag-slot-wrapper')){
           // Only actual replacement of a native bag icon needs re-skinning;
@@ -1314,7 +1346,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       // Revalidate the map manager before a drag if it changed after a gateway.
       ensureNativeMapDropHook();
       clearTimeout(itemUnlockTimer);itemUnlockTimer=0;
-      itemPointerDown=true;rootState();
+      protectShortcutPress(e.target);itemPointerDown=true;rootState();
     }
   }
   function endNativeItemPointer(){
@@ -1323,8 +1355,9 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     // Keep only the UI-layout freeze until native handlers finish. The map
     // retains its expanded rectangle and canvas size throughout the gesture.
     itemUnlockTimer=setTimeout(()=>{
-      itemUnlockTimer=0;itemPointerDown=false;rootState();
+      itemUnlockTimer=0;itemPointerDown=false;clearShortcutPress();rootState();
       if(pendingItemLayout){pendingItemLayout=false;queueLayout();}
+      else if(coreState)queueShortcutHits();
       if(pendingMapResize){pendingMapResize=false;onResize();}
     },120);
   }
@@ -2319,7 +2352,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     coreMarks.get(n).add(key);n.setAttribute(key,value);
   }
   function clearCore(removeCard=true){
-    clearCoreTips();if(profileAlignTimer)clearTimeout(profileAlignTimer);profileAlignTimer=0;
+    clearCoreTips();clearShortcutHits();if(profileAlignTimer)clearTimeout(profileAlignTimer);profileAlignTimer=0;
     coreValueObserver?.disconnect();coreValueObserver=null;
     coreStyleObserver?.disconnect();coreStyleObserver=null;
     coreSizeObserver?.disconnect();coreSizeObserver=null;
@@ -2618,22 +2651,33 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     return (progress.length?progress:descendants).filter((n,_,all)=>!all.some(m=>m!==n&&m.contains(n)));
   }
   function placeCoreExperience(source,hits,target){
-    if(source.xpNode)coreMark(source.xpNode,'data-to-core-xp-label');
     const shell=source.xpHit;
-    if(!shell)return;
-    if(coreMeasurable(shell))corePlace(shell,target);
-    // If the wrapper is itself the native tooltip owner, preserve it as
-    // a fallback. Otherwise make the label transparent to hit testing and
-    // use each original progress region, without inventing XP amounts.
-    if(!hits.length){coreMark(shell,'data-to-core-hit','xp');return;}
-    coreMark(shell,'data-to-core-xp-shell');
+    if(source.xpNode&&source.xpNode!==shell&&!source.xpNode.contains(shell))coreMark(source.xpNode,'data-to-core-xp-label');
+    if(!shell||!coreMeasurable(shell))throw Error('Brak natywnego paska EXP');
+    corePlace(shell,target);
+    coreMark(shell,'data-to-core-xp-native');coreMark(shell,'data-to-core-hit','xp');
     const ordered=hits.map(n=>({n,r:n.getBoundingClientRect()})).sort((a,b)=>a.r.left-b.r.left);
     const total=ordered.reduce((v,a)=>v+Math.max(1,a.r.width),0);
     let offset=0;
     for(const {n,r} of ordered){
-      const w=target.width*Math.max(1,r.width)/total;
-      corePlace(n,rectAt(target.left+offset,target.top,w,target.height));
-      coreMark(n,'data-to-core-hit','xp');offset+=w;
+      const w=target.width*Math.max(1,r.width)/total,part=rectAt(target.left+offset,target.top,w,target.height);
+      corePlace(n,part);
+      coreMark(n,'data-to-core-hit','xp');
+      // Keep native tip binding on its original DOM node. If the owner
+      // is a separate narrow overlay inside a progress half, align that
+      // owner with the visible half instead of exposing an empty shell.
+      const nativeTip='[tip-id],[data-tip-type]';
+      if(n.matches(nativeTip))coreMark(n,'data-to-core-xp-owner');
+      else{
+        const owners=[...n.querySelectorAll(nativeTip)].filter(m=>coreMeasurable(m)&&visible(m)&&!m.closest('.pointer-exp,.pointer-ttl,.tip-wrapper'));
+        const actual=owners.filter(m=>!owners.some(other=>other!==m&&other.contains(m)));
+        if(actual.length===1){
+          const owner=actual[0],o=owner.getBoundingClientRect();
+          if(o.width<part.width*.9||o.height<part.height*.9||Math.abs(o.left-part.left)>2||Math.abs(o.top-part.top)>2)corePlace(owner,part);
+          coreMark(owner,'data-to-core-xp-owner');
+        }else for(const owner of actual)coreMark(owner,'data-to-core-xp-owner');
+      }
+      offset+=w;
     }
   }
   function makeCoreCard(action){
@@ -2765,10 +2809,14 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         const scaleX=dest.width/slotNow.width,scaleY=dest.height/slotNow.height;
         corePlace(e.unit,rectAt(dest.left+(initial.left-slotNow.left)*scaleX,dest.top+(initial.top-slotNow.top)*scaleY,initial.width*scaleX,initial.height*scaleY));
         coreMark(e.unit,'data-to-core-slot-unit');
-      }else corePlace(e.n,dest);
+      }else {
+        const r=e.n.getBoundingClientRect();
+        if(Math.abs(r.left-dest.left)>1||Math.abs(r.top-dest.top)>1||Math.abs(r.width-dest.width)>1||Math.abs(r.height-dest.height)>1)corePlace(e.n,dest);
+      }
       coreMark(e.n,'data-to-core-slot');
       for(const {n,r} of e.hosts){
-        corePlace(n,relative(r));
+        const destHost=relative(r),current=n.getBoundingClientRect();
+        if(Math.abs(current.left-destHost.left)>1||Math.abs(current.top-destHost.top)>1||Math.abs(current.width-destHost.width)>1||Math.abs(current.height-destHost.height)>1)corePlace(n,destHost);
         coreMark(n,'data-to-core-item-host');
         const plane=n.parentElement?.closest('.usable-item-container');
         if(plane&&!entries.some(e=>e.unit.contains(plane)||plane.contains(e.unit)))coreMark(plane,'data-to-core-item-plane');
@@ -2777,6 +2825,92 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       }
     }
     return {extra,roots};
+  }
+  const shortcutHitMarks=new Map();
+  const shortcutOwners=new Map();
+  let shortcutHitFrame=0,shortcutHitsPending=false,shortcutPressSlot=null,shortcutPressFrame=0;
+  function clearShortcutPress(){
+    if(shortcutPressFrame)cancelAnimationFrame(shortcutPressFrame);
+    shortcutPressFrame=0;
+    shortcutPressSlot?.removeAttribute('data-to-core-shortcut-origin');shortcutPressSlot=null;
+  }
+  function protectShortcutPress(target){
+    clearShortcutPress();
+    const item=target?.closest?.('[data-to-core-shortcut-live]'),slot=shortcutOwners.get(item);
+    if(!slot||slot===item||!slot.hasAttribute('data-to-core-slot-occupied'))return;
+    shortcutPressSlot=slot;slot.setAttribute('data-to-core-shortcut-origin','');
+    // Chromium dispatches compatibility mousedown after pointerdown.
+    // Keep that initial hit on the true item; after this frame the
+    // original drop receiver is available for all drag destinations.
+    shortcutPressFrame=requestAnimationFrame(()=>{shortcutPressFrame=0;clearShortcutPress();});
+  }
+  function clearShortcutHits(){
+    if(shortcutHitFrame)cancelAnimationFrame(shortcutHitFrame);
+    shortcutHitFrame=0;shortcutHitsPending=false;
+    for(const [n,keys] of shortcutHitMarks)for(const key of keys)n.removeAttribute(key);
+    shortcutHitMarks.clear();shortcutOwners.clear();clearShortcutPress();
+  }
+  function markShortcutHit(n,key){
+    if(!shortcutHitMarks.has(n))shortcutHitMarks.set(n,new Set());
+    shortcutHitMarks.get(n).add(key);n.setAttribute(key,'');
+  }
+  function nativeShortcutBinding(n){
+    // Some NI releases use the container itself as the item view. Only
+    // check the existing native jQuery item association; never call an
+    // item action, read its stats, or construct a replacement view.
+    if(n.matches(SHORTCUT_LIVE))return true;
+    if(!n.matches('.usable-item-container,.usable-slot,.skill-usable-slot'))return false;
+    try{
+      const jq=page.jQuery||page.$;
+      const item=typeof jq==='function'?jq(n).data?.('item'):null;
+      return !!item&&typeof item==='object'&&item.id!=null;
+    }catch(_){return false;}
+  }
+  function liveShortcutItems(s){
+    if(!s)return [];
+    const scope=[s.action,...s.extra.filter(n=>!s.action.contains(n))];
+    const selector=SHORTCUT_LIVE+',.usable-item-container,.usable-slot,.skill-usable-slot';
+    const nodes=[...new Set(scope.flatMap(n=>[...(n.matches(selector)?[n]:[]),...n.querySelectorAll(selector)]))].filter(n=>
+      n.isConnected&&visible(n)&&!n.closest(DRAG_HELPER)&&nativeShortcutBinding(n));
+    // A native slot can have an item association as well as a separate
+    // draggable view inside. The concrete view wins over its container.
+    const real=nodes.filter(n=>n.matches(SHORTCUT_LIVE)||!nodes.some(m=>m!==n&&n.contains(m)));
+    return real.filter(n=>!real.some(m=>m!==n&&m.contains(n)));
+  }
+  function shortcutOverlap(a,b){
+    return Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+  }
+  function refreshCoreShortcutHits(){
+    if(!active||!coreState)return;
+    if(itemPointerDown){shortcutHitsPending=true;return;}
+    clearShortcutHits();
+    const s=coreState;
+    const slots=s.slots.filter(visible).map(n=>({n,r:n.getBoundingClientRect()}));
+    for(const item of liveShortcutItems(s)){
+      const r=item.getBoundingClientRect();
+      let best=null,score=0;
+      for(const slot of slots){
+        const q=shortcutOverlap(r,slot.r)/Math.max(1,Math.min(r.width*r.height,slot.r.width*slot.r.height));
+        // Prefer original ownership when the live item sits inside its slot.
+        const v=slot.n.contains(item)?q+1:q;
+        if(q>=.4&&v>score){best=slot;score=v;}
+      }
+      if(!best)continue;
+      shortcutOwners.set(item,best.n);markShortcutHit(item,'data-to-core-shortcut-live');
+      if(!item.contains(best.n))markShortcutHit(best.n,'data-to-core-slot-occupied');
+      // Raise only the item's own branch until the common shortcut
+      // container. A separate native item plane can otherwise stay behind
+      // a transformed slot even when the item itself has a higher z-index.
+      for(let p=item.parentElement;p&&p!==s.action&&p!==game&&!p.contains(best.n);p=p.parentElement){
+        if(p.matches('.positioner,.interface-layer,.layer,.content,.hud-container'))break;
+        if(p.matches('.usable-item-container,[data-to-core-item-host]')||isStackingContext(p))markShortcutHit(p,'data-to-core-shortcut-front');
+      }
+    }
+  }
+  function queueShortcutHits(){
+    if(!active||!coreState)return;
+    if(itemPointerDown){shortcutHitsPending=true;return;}
+    if(!shortcutHitFrame)shortcutHitFrame=requestAnimationFrame(()=>{shortcutHitFrame=0;refreshCoreShortcutHits();});
   }
   function coreMoveComposite(offset){
     if(!coreState)return;
@@ -2825,19 +2959,20 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
         const target=coreUnion(members.map(({i})=>plan.slots[i]));
         const side=members.every(({i})=>i<4)?'left':members.every(({i})=>i>=4&&i<8)?'right':'span';
         coreMark(tray,'data-to-core-tray',side);
-        if(rendered(tray)&&target)corePlace(tray,target);
+        if(rendered(tray)&&target&&side!=='span')corePlace(tray,target);
+        else if(side==='span')coreMark(tray,'data-to-unclip');
       }
       const shortcuts=placeCoreShortcuts(shortcutPlan.entries,plan,action,profile);
       // Original HP / EXP / TTL surfaces continue to receive native hover
       // and click events. Only their old pictures are made transparent.
       // No assumptions about the hero's server-side data or item requests.
-      for(const shell of action.querySelectorAll('.bottom-panel-pointer-bg'))coreMark(shell,'data-to-core-pointer-shell');
+      for(const shell of action.querySelectorAll('.bottom-panel-pointer-bg'))if(!shell.contains(source.xpHit))coreMark(shell,'data-to-core-pointer-shell');
       const hits=[[source.hpHit,plan.hp,'hp'],[source.ttlNode,plan.ttl,'ttl']];
       for(const [n,r,role] of hits)if(n){
         if(coreMeasurable(n))corePlace(n,r);
         coreMark(n,'data-to-core-hit',role);
       }
-      placeCoreExperience(source,xpHits,plan.xp);
+      placeCoreExperience(source,xpHits,card.querySelector('.to-core-xp').getBoundingClientRect());
       const extra=[...shortcuts.extra],roots=[profile,action,...shortcuts.roots];
       // The lagmeter is often a sibling of the bottom action root in NI.
       // Move the real ping indicator to its own reserved area in the meter.
@@ -2874,7 +3009,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       const b=coreBounds(),saved=cfg.offsets.core;
       if(!b)throw Error('Niewidoczny Core');
       if(saved)coreMoveComposite(clampDelta(b,saved.x,saved.y));
-      refreshCoreValues();watchCoreValues(action);watchCoreGeometry(action,profile);watchCoreTips();
+      refreshCoreValues();refreshCoreShortcutHits();watchCoreValues(action);watchCoreGeometry(action,profile);watchCoreTips();
       coreStatus='Core aktywny · '+Math.round(plan.scale*100)+'%';
       return roots;
     }catch(_){
@@ -3013,6 +3148,47 @@ button[hidden]{display:none}
     for(const ev of ['pointerdown','pointerup','mousedown','mouseup','dblclick','keydown','keyup','wheel','contextmenu'])bagToggle.addEventListener(ev,stopUi);
   }
 
+  function coreDiagnostics(){
+    const s=coreState;
+    if(!s)return JSON.stringify({version:VERSION,core:coreStatus},null,2);
+    const describe=n=>{
+      if(!n?.isConnected)return null;
+      const r=n.getBoundingClientRect(),c=getComputedStyle(n);
+      const classes=String(n.getAttribute('class')||'').split(/\s+/).filter(v=>/^[a-zA-Z_-]{1,55}$/.test(v)).slice(0,12);
+      return {tag:n.tagName.toLowerCase(),classes,rect:[r.left,r.top,r.width,r.height].map(v=>Math.round(v*10)/10),
+        pointer:c.pointerEvents,position:c.position,z:c.zIndex,opacity:c.opacity,visibility:c.visibility,
+        tip:n.hasAttribute('tip-id'),tipType:n.hasAttribute('data-tip-type'),
+        draggable:n.classList.contains('ui-draggable'),marks:[...n.attributes].map(a=>a.name).filter(a=>a.startsWith('data-to-core-')).slice(0,12)};
+    };
+    const ancestors=n=>{
+      const list=[];
+      for(let p=n?.parentElement;p&&p!==game&&list.length<7;p=p.parentElement)list.push(describe(p));
+      return list;
+    };
+    const at=(x,y)=>document.elementsFromPoint(x,y).filter(n=>game.contains(n)).slice(0,7).map(describe);
+    const sample=n=>{const r=n.getBoundingClientRect();return at(r.left+r.width/2,r.top+r.height/2);};
+    const items=liveShortcutItems(s);
+    const slots=s.slots.map((n,i)=>({slot:i+1,node:describe(n),center:sample(n),
+      items:items.filter(m=>shortcutOverlap(m.getBoundingClientRect(),n.getBoundingClientRect())>0).map(m=>({node:describe(m),parents:ancestors(m),center:sample(m)}))}));
+    const xp=s.card.querySelector('.to-core-xp'),r=xp.getBoundingClientRect();
+    const xpNodes=[s.source.xpHit,...s.source.xpHit.querySelectorAll('.exp-progress,.progress,.overlay,[tip-id],[data-tip-type]')].slice(0,24);
+    return JSON.stringify({version:VERSION,core:coreStatus,slots,experience:{
+      visual:describe(xp),native:xpNodes.map(describe),parents:ancestors(s.source.xpHit),
+      samples:[.15,.5,.85].map(v=>at(r.left+r.width*v,r.top+r.height/2))}},null,2);
+  }
+  function showCoreDiagnostics(){
+    if(!shadow||!game)return;
+    const out=shadow.getElementById('core-report');
+    controls.hidden=true;
+    // Hide the settings sheet for one frame so it cannot be the hit target.
+    requestAnimationFrame(()=>{
+      if(!out.isConnected||!shadow)return;
+      let report;
+      try{report=coreDiagnostics();}catch(_){report=JSON.stringify({version:VERSION,core:coreStatus,error:'Nie udało się odczytać geometrii HUD'},null,2);}
+      out.value=report;out.hidden=false;menuOpen=true;renderMenu();out.focus();out.select();
+    });
+  }
+
   function makeControls() {
     host=document.createElement('div');host.id=ROOT_ID;host.style.cssText='all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483640;';
     shadow=host.attachShadow({mode:'open'});
@@ -3030,6 +3206,8 @@ button:disabled{opacity:.42;cursor:default}
 .head{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:bold}
 .head button{padding:1px 6px;line-height:20px}
 small,.status{color:#b4b8be;font-size:11px}
+#core-report{width:100%;height:100px;resize:vertical;background:#101215;color:#c4c6cf;font:10px/1.35 monospace;border:1px solid #52565b;border-radius:4px;padding:5px}
+#core-report[hidden]{display:none}
 label{display:flex;align-items:center;justify-content:space-between;gap:6px}
 input[type=range]{width:122px;accent-color:#b7bcc3}
 input[type=checkbox]{accent-color:#858a93}
@@ -3060,6 +3238,8 @@ input[type=checkbox]{accent-color:#858a93}
 <label>Ukryj czat <input id="chat" type="checkbox"></label>
 <div class="status sep" id="mapstatus"></div>
 <small id="perfstatus"></small>
+<button id="core-diagnostics">Diagnostyka skrótów / EXP</button>
+<textarea id="core-report" readonly hidden aria-label="Raport diagnostyczny, skopiuj Ctrl+C"></textarea>
 <small>Złap prawy górny narożnik czatu, aby zmienić jego rozmiar.</small>
 <button id="reset-chat">Przywróć rozmiar czatu</button>
 <label class="sep">Ikona ustawień <input id="launcher" type="checkbox"></label>
@@ -3089,6 +3269,7 @@ input[type=checkbox]{accent-color:#858a93}
     el('dock-opacity').addEventListener('change',save);
     el('edit').addEventListener('click',()=>{editing=!editing;cancelDrag();if(editing)menuOpen=false;renderMenu();showHandles();});
     el('reset').addEventListener('click',resetLayout);
+    el('core-diagnostics').addEventListener('click',showCoreDiagnostics);
     el('inv').addEventListener('change',e=>{cfg.hideInventory=e.target.checked;save();applyState();queueLayout();});
     el('fold-bags').addEventListener('change',e=>setBagsCollapsed(e.target.checked));
     el('chat').addEventListener('change',e=>{cancelChatResize();cfg.hideChat=e.target.checked;save();applyState();queueLayout();});
