@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.18 (alpha)
+# Teriash Obsidian — v0.2.19 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -18,6 +18,28 @@ wskazywały na nieprawidłową nazwę repozytorium. Zainstaluj v0.2.15 ręcznie
 z powyższego linku, aby naprawić również zapisane metadane aktualizacji.
 Kolejne wersje publikuj pod identyczną nazwą pliku, zwiększając numer
 `@version`. W Tampermonkey pozostaw włączone sprawdzanie aktualizacji.
+
+## Zmiany w v0.2.19 — szybkie ładowanie mapy
+- Całkowicie usunięto ukrywanie canvasu z v0.2.18. Gra wyświetla mapę
+  zgodnie z własnym cyklem ładowania, bez czekania na gotowość obrazów,
+  ustabilizowanie celu kamery lub dodatkowe klatki.
+- Przy pierwszym uruchomieniu krótkotrwała kontrola gotowości (45 ms,
+  maksymalnie 3,5 s) inicjuje kamerę bez zbędnego oczekiwania na
+  standardowy timer 250 ms. Kończy się po pierwszej poprawnej aktualizacji
+  kamery i pomiarze layoutu. W trakcie kontroli gra nie jest blokowana.
+- Przy powiększaniu początkowej mapy dwa zgodne pomiary rozmiaru bitmapy,
+  natywnego widoku NI i skali pozwalają zaakceptować resize wcześniej.
+  W symulacji dostępność natywnego resize od razu daje akceptację po 45 ms.
+  Jeśli nie ma zgodności, zachowano poprzednią kontrolę i możliwość
+  cofnięcia po 900 ms.
+- Przy późno inicjalizującym się silniku dodatek może nadal ustawić kamerę
+  po pierwszej widocznej klatce. Priorytetem jest brak sztucznego opóźniania
+  mapy. Bez zmiany algorytmu kamery, przedmiotów i widgetów z v0.2.17.
+
+Testy symulacyjne: szybka akceptacja, opóźniona aktualizacja widoku,
+resize wyłącznie CSS (cofnięcie), anulowanie i limit czasu szybkiego
+startu oraz natywny offset z raportu użytkownika. Nie testowano w
+zalogowanej grze.
 
 ## Zmiany w v0.2.18 — kamera od pierwszej klatki
 - Podczas pierwszego montowania canvasu motyw przygotowuje pełny widok

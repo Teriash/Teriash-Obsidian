@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Teriash Obsidian
 // @namespace    teriash.themes.obsidian
-// @version      0.2.18
+// @version      0.2.19
 // @description  Niezalezny motyw NI: grafitowe plynne panele, przezroczyste belki, edytor ukladu.
 // @author       Teriash
 // @homepageURL  https://github.com/Teriash/Teriash-Obsidian
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
 
-  const VERSION = '0.2.18';
+  const VERSION = '0.2.19';
   const KEY = 'obsidian-settings-01';
   const GAME = '.game-window-positioner';
   const STYLE_ID = 'teriash-obsidian-style';
@@ -58,7 +58,7 @@
   const defaults = {enabled:true,opacity:86,edit:false,offsets:{},hideInventory:false,panelLayoutVersion:1,collapseBags:false,hideChat:false,showLauncher:true,chatSize:null,coreEnabled:true,coreScale:100,dockEnabled:true,dockScale:100,dockOpacity:88,dockFolded:{},edgeCamera:true};
   const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
   let cfg = readSettings(), editing = false, game = null, gameCanvas = null, active = false;
-  let mapState = null, mapBusy = false, mapTimer = 0, mapStartTimer = 0, mapRetries = 0, mapStatus = 'Przygotowywanie pełnej mapy…';
+  let mapState = null, mapBusy = false, mapTimer = 0, mapStartTimer = 0, mapProbeTimer = 0, mapRetries = 0, mapStatus = 'Przygotowywanie pełnej mapy…';
   let raf = 0, layoutTimer=0, lastLayoutAt=-Infinity, drag = null, chatResize = null, chatFrame = 0, groups = new Map(), observer = null, sizeObserver = null;
   let host = null, shadow = null, controls = null, handleLayer = null, resizeHandle = null, bagHost = null, bagToggle = null, menuOpen = false;
   const dockStates=new Map();let dockLayer=null;
@@ -417,11 +417,6 @@ html.to-active.to-hide-chat .game-window-positioner :is(.new-chat-window,.chat-i
 html.to-active .game-window-positioner .game-layer[data-to-map-expand] {
   left:var(--to-map-x)!important;top:var(--to-map-y)!important;right:auto!important;bottom:auto!important;
   width:var(--to-map-w)!important;height:var(--to-map-h)!important;max-width:none!important;max-height:none!important;
-}
-/* First camera frame: preserve canvas layout and native rendering while
-   startup is preparing the final viewport. Never hide the interface. */
-html.to-active .game-window-positioner #GAME_CANVAS[data-to-camera-startup] {
-  opacity:0!important;transition:none!important;
 }
 /* 0.1.3 – complete Obsidian window system. NI selectors taken from the
    existing Galaxy theme, but no Galaxy textures, engine hooks or HUD geometry. */
@@ -1108,7 +1103,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
       // an independent HUD window. Avoid rescanning these every mutation.
       if(active)styleWindowChanges(records);
       if (!game?.isConnected || !gameCanvas?.isConnected) {
-        const found=findGame();if(found!==game) bindGame(found);else if(found){if(mapState)rollbackMap('Odtwarzanie pełnej mapy…',false);gameCanvas=found.querySelector('#GAME_CANVAS');beginCameraStartup();scheduleFullMap(edgeCameraStartup?0:350);queueLayout();}
+        const found=findGame();if(found!==game) bindGame(found);else if(found){if(mapState)rollbackMap('Odtwarzanie pełnej mapy…',false);gameCanvas=found.querySelector('#GAME_CANVAS');beginFastCameraStartup();scheduleFullMap(edgeCameraBoot?0:350);queueLayout();}
       } else if (records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&n.matches?.(GAME)))) {
         const found=findGame();if(found!==game)bindGame(found);
       }
@@ -1364,7 +1359,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;pendingMapResize=false;clearGroups();host?.remove();bagHost?.remove();host=shadow=controls=handleLayer=resizeHandle=bagHost=bagToggle=dockLayer=null;game=next;gameCanvas=game?.querySelector('#GAME_CANVAS')||null;
     active=false;rootState();
     if (!game)return;
-    beginCameraStartup();makeControls();
+    beginFastCameraStartup();makeControls();
     observer=new MutationObserver(records=>{
       if(!active)return;
       // Respond only to structural HUD replacements, not live values,
@@ -1424,7 +1419,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     if(active!==on) {
       active=on;
       if(!active){stopEdgeCamera();clearTimeout(itemUnlockTimer);itemUnlockTimer=0;itemPointerDown=false;pendingItemLayout=false;pendingMapResize=false;rootState();cancelDrag();cancelChatResize();editing=false;rollbackMap('Motyw wyłączony',true);clearGroups();}
-      else {queueLayout();scheduleFullMap(edgeCameraStartup?0:350);startEdgeCamera();styleExistingWindows();const layer=game.querySelector('.interface-layer');if(layer)discoverRiddle(layer);}
+      else {queueLayout();scheduleFullMap(edgeCameraBoot?0:350);startEdgeCamera();styleExistingWindows();const layer=game.querySelector('.interface-layer');if(layer)discoverRiddle(layer);}
     }
     if(host)host.hidden=!active&&!cfg.showLauncher&&!menuOpen;
     renderMenu();
@@ -3339,7 +3334,7 @@ html.to-active body .game-window-positioner [data-to-dock]:not(.active,.selected
     // gameplay, then keep the stacking contexts in front of Core.
     for(const n of game.querySelectorAll(RIDDLE_UI))markRiddleWindow(windowOwner(n)||n);
     refreshRiddleFront();markPassThrough();positionLauncher();
-    showHandles();positionChatResize();positionBagToggle();cameraInvalidate();cameraStartupLayoutSettled();
+    showHandles();positionChatResize();positionBagToggle();cameraInvalidate();fastCameraLayoutSettled();
     const status=shadow?.getElementById('corestatus');if(status)status.textContent=coreStatus;
   }
 
@@ -3592,70 +3587,46 @@ input[type=checkbox]{accent-color:#858a93}
   // at a genuine map boundary. All modifications are local and reversible.
   let edgeCameraTimer=0,edgeCameraHook=null,edgeCameraGeometry=null,edgeCameraDirty=true,edgeCameraPointerHeld=false;
   let edgeCameraStatus='';
-  // One short-lived gate per newly mounted canvas. Ordinary walking and
-  // toggling the camera in settings never hides the map.
-  let edgeCameraStartup=null;
-  function releaseCameraStartup(){
-    const s=edgeCameraStartup;edgeCameraStartup=null;
-    if(!s)return;
-    clearTimeout(s.deadline);clearTimeout(s.readyDeadline);
-    if(s.frame)cancelAnimationFrame(s.frame);
-    s.canvas.removeAttribute('data-to-camera-startup');
+  // Fast startup is only a bounded readiness check. NEVER hide the
+  // canvas, change its opacity, wait for focus/images, or block native paint.
+  let edgeCameraBoot=null;
+  function endFastCameraStartup(){
+    const s=edgeCameraBoot;edgeCameraBoot=null;
+    if(s)clearTimeout(s.timer);
   }
-  function beginCameraStartup(){
-    releaseCameraStartup();
+  function beginFastCameraStartup(){
+    endFastCameraStartup();
     if(!cfg.enabled||!cfg.edgeCamera||document.documentElement.classList.contains('tg-v2')||!gameCanvas?.isConnected)return;
-    const s={canvas:gameCanvas,layoutReady:false,deadline:0,readyDeadline:0,frame:0};
-    edgeCameraStartup=s;
-    s.canvas.setAttribute('data-to-camera-startup','');
-    // Failsafe even before Engine.allInit (a slow or broken client).
-    s.deadline=setTimeout(()=>{if(edgeCameraStartup===s)releaseCameraStartup();},8000);
+    edgeCameraBoot={canvas:gameCanvas,until:performance.now()+3500,timer:0,layoutReady:false,layoutRequested:false,readyAttempted:false};
     cameraInvalidate();
+    if(active)scheduleFastCameraTick();
   }
-  function cameraStartupObserveReady(){
-    const s=edgeCameraStartup;
-    if(!s||s.readyDeadline||!page.Engine?.allInit)return;
-    // Once gameplay has initialized, give the viewport and HUD only a
-    // short bounded window to finish. Always fail open to the game.
-    s.readyDeadline=setTimeout(()=>{if(edgeCameraStartup===s)releaseCameraStartup();},2800);
+  function scheduleFastCameraTick(){
+    const s=edgeCameraBoot;
+    if(!s||s.timer)return;
+    if(!active||!cfg.edgeCamera||gameCanvas!==s.canvas||!s.canvas.isConnected||performance.now()>=s.until){endFastCameraStartup();return;}
+    s.timer=setTimeout(()=>{
+      if(edgeCameraBoot!==s)return;
+      s.timer=0;
+      if(performance.now()>=s.until){endFastCameraStartup();return;}
+      // If the engine became ready during a scheduled retry, try the
+      // initial resize now once rather than waiting for its backoff.
+      if(!s.readyAttempted&&page.Engine?.allInit&&mapStartTimer&&!mapBusy&&!mapState&&!itemPointerDown){
+        s.readyAttempted=true;clearTimeout(mapStartTimer);mapStartTimer=0;tryExpandMap();
+      }
+      edgeCameraTick();
+      scheduleFastCameraTick();
+    },45);
   }
-  function cameraStartupMapReady(){
-    return !mapBusy&&!mapStartTimer&&(!mapState||mapState.ready);
-  }
-  function cameraStartupLayoutSettled(){
-    const s=edgeCameraStartup;
-    if(!s||!active||!cameraStartupMapReady())return;
-    if(!page.Engine?.allInit)return;
+  function fastCameraLayoutSettled(){
+    const s=edgeCameraBoot;
+    if(!s||!active||mapBusy||mapStartTimer||mapState&&!mapState.ready||!page.Engine?.allInit)return;
     s.layoutReady=true;
-    // Final layout/margins are known NOW; do not wait for the 250ms timer.
     edgeCameraTick();
   }
-  function cameraStartupFocusSettled(map){
-    const from=map.focusNow,to=map.focusTarget;
-    // NI initializes focus itself; never change focus or hero coordinates.
-    if(!Array.isArray(from)||!Array.isArray(to)||![from[0],from[1],to[0],to[1]].every(Number.isFinite))return true;
-    return Math.abs(from[0]-to[0])<=.125&&Math.abs(from[1]-to[1])<=.125;
-  }
-  function cameraStartupCanReveal(s,hook,g){
-    return edgeCameraStartup===s&&active&&cfg.edgeCamera&&s.canvas===gameCanvas&&s.canvas.isConnected&&
-      s.layoutReady&&cameraStartupMapReady()&&!edgeCameraDirty&&!raf&&!layoutTimer&&
-      edgeCameraHook===hook&&edgeCameraGeometry===g&&page.Engine?.map===hook.map&&
-      hook.map.d===g.data&&hook.map.imgLoaded!==false&&cameraStartupFocusSettled(hook.map)&&
-      !hook.rejected&&!editing&&!drag&&!chatResize&&!itemPointerDown&&!edgeCameraPointerHeld;
-  }
-  function cameraStartupFrame(hook,g){
-    const s=edgeCameraStartup;
-    if(!s||s.frame||!cameraStartupCanReveal(s,hook,g))return;
-    // This is reached from a successful native camera update, NOT from the
-    // timer's provisional "ready" status. A two-frame barrier lets NI draw
-    // the already-corrected viewport before making its bitmap visible.
-    s.frame=requestAnimationFrame(()=>{
-      if(edgeCameraStartup!==s)return;
-      s.frame=requestAnimationFrame(()=>{
-        s.frame=0;
-        if(cameraStartupCanReveal(s,hook,g))releaseCameraStartup();
-      });
-    });
+  function fastCameraUpdated(){
+    // The real native update has run; return to the normal 250 ms timer.
+    if(edgeCameraBoot?.layoutReady)endFastCameraStartup();
   }
 
   function cameraClamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
@@ -3676,7 +3647,7 @@ input[type=checkbox]{accent-color:#858a93}
     }
   }
   function removeEdgeCameraShift(){
-    if(edgeCameraStartup)edgeCameraStartup.layoutReady=false;
+    if(edgeCameraBoot){edgeCameraBoot.layoutReady=false;edgeCameraBoot.layoutRequested=false;}
     restoreNativeCamera(edgeCameraHook);
     if(edgeCameraHook){edgeCameraHook.lastX=0;edgeCameraHook.lastY=0;}
     edgeCameraGeometry=null;cameraInvalidate();
@@ -3688,7 +3659,7 @@ input[type=checkbox]{accent-color:#858a93}
     try{if(s.map.updateCanvasSizeMinMaxWHClipOffset===s.wrapper)s.map.updateCanvasSizeMinMaxWHClipOffset=s.original;}catch(_){}
   }
   function stopEdgeCamera(){
-    releaseCameraStartup();
+    endFastCameraStartup();
     if(edgeCameraTimer)clearInterval(edgeCameraTimer);
     edgeCameraTimer=0;unhookEdgeCamera();edgeCameraGeometry=null;
     if(game)game.removeAttribute('data-to-camera-state');
@@ -3698,7 +3669,7 @@ input[type=checkbox]{accent-color:#858a93}
     if(!active||!cfg.edgeCamera){stopEdgeCamera();return;}
     cameraInvalidate();
     if(!edgeCameraTimer)edgeCameraTimer=setInterval(edgeCameraTick,250);
-    edgeCameraTick();
+    edgeCameraTick();scheduleFastCameraTick();
   }
   // Work in viewport CSS pixels only during layout measurement. Native map
   // updates below use cached logical margins, with no DOM query per frame.
@@ -3825,7 +3796,7 @@ input[type=checkbox]{accent-color:#858a93}
       dx=Math.sign(dx)===Math.sign(s.lastX)?cameraClamp(s.lastX,Math.min(0,dx),Math.max(0,dx)):0;
       dy=Math.sign(dy)===Math.sign(s.lastY)?cameraClamp(s.lastY,Math.min(0,dy),Math.max(0,dy)):0;
     }
-    if(!dx&&!dy){s.lastX=s.lastY=0;cameraStatus('ready');cameraStartupFrame(s,g);return;}
+    if(!dx&&!dy){s.lastX=s.lastY=0;cameraStatus('ready');fastCameraUpdated();return;}
     const a={data:map.d,offset,clip,changes:[]};
     // Verify native mouse-space conversion only once per geometry. The
     // offset is the only camera value used by the reported click conversion.
@@ -3852,10 +3823,10 @@ input[type=checkbox]{accent-color:#858a93}
           throw new Error('native mouse coordinates did not follow offset');
         s.checkedGeometry=g;
       }
-      s.lastX=dx;s.lastY=dy;cameraStatus('active');cameraStartupFrame(s,g);
+      s.lastX=dx;s.lastY=dy;cameraStatus('active');fastCameraUpdated();
     }catch(error){
       restoreNativeCamera(s);s.rejected=true;s.lastX=s.lastY=0;
-      cameraStatus('native-validation-failed');releaseCameraStartup();
+      cameraStatus('native-validation-failed');endFastCameraStartup();
       console.warn('[Obsidian] Margines kamery przywrócono do natywnego widoku:',error.message);
     }
   }
@@ -3876,7 +3847,7 @@ input[type=checkbox]{accent-color:#858a93}
       if(s.data!==map.d){s.data=map.d;s.rejected=false;s.checkedGeometry=null;s.lastX=s.lastY=0;cameraInvalidate();}
       if(!s.rejected){
         try{cameraExtendNative(s);}catch(error){
-          restoreNativeCamera(s);s.rejected=true;cameraStatus('native-validation-failed');releaseCameraStartup();
+          restoreNativeCamera(s);s.rejected=true;cameraStatus('native-validation-failed');endFastCameraStartup();
           console.warn('[Obsidian] Margines kamery: przywrócono natywny widok.',error.message);
         }
       }
@@ -3889,20 +3860,19 @@ input[type=checkbox]{accent-color:#858a93}
   }
   function edgeCameraTick(){
     if(!active||!cfg.edgeCamera||!game?.isConnected){stopEdgeCamera();return;}
-    if(edgeCameraStartup)cameraStartupObserveReady();
     if(mapBusy||mapStartTimer||mapState&&!mapState.ready){cameraStatus('waiting-native-map');return;}
     try{
       const engine=page.Engine,map=engine?.map,canvas=gameCanvas;
       if(!engine?.allInit||!map||!canvas?.isConnected){cameraStatus('waiting-map');return;}
       if(edgeCameraHook?.map!==map){unhookEdgeCamera();edgeCameraGeometry=null;cameraInvalidate();}
       if(Number(engine.zoomManager?.getActualZoom?.())!==1){
-        removeEdgeCameraShift();cameraStatus('map-zoom-not-1');releaseCameraStartup();return;
+        removeEdgeCameraShift();cameraStatus('map-zoom-not-1');endFastCameraStartup();return;
       }
       const s=ensureEdgeCameraHook(map);
-      if(!s){cameraStatus('native-method-unavailable');releaseCameraStartup();return;}
-      if(s.rejected){releaseCameraStartup();return;}
+      if(!s){cameraStatus('native-method-unavailable');endFastCameraStartup();return;}
+      if(s.rejected){endFastCameraStartup();return;}
       // Initial HUD measurement must follow the finalized native viewport.
-      if(edgeCameraStartup&&!edgeCameraStartup.layoutReady)queueLayout();
+      if(edgeCameraBoot&&!edgeCameraBoot.layoutReady&&!edgeCameraBoot.layoutRequested){edgeCameraBoot.layoutRequested=true;queueLayout();}
       const view=engine.getCanvasViewSize(),old=edgeCameraGeometry;
       if(!edgeCameraDirty&&old?.map===map&&old.data===map.d&&old.w===view?.width&&old.h===view?.height)return;
       const g=cameraNativeGeometry(engine,canvas);
@@ -3923,7 +3893,7 @@ input[type=checkbox]{accent-color:#858a93}
   // its coordinate scale. Otherwise the entire attempt is reverted.
   function rollbackMap(message,notifyNative) {
     removeEdgeCameraShift();cameraInvalidate();
-    clearTimeout(mapTimer);clearTimeout(mapStartTimer);mapTimer=mapStartTimer=0;
+    clearTimeout(mapTimer);clearTimeout(mapStartTimer);clearTimeout(mapProbeTimer);mapTimer=mapStartTimer=mapProbeTimer=0;
     const state=mapState;mapState=null;mapBusy=false;mapStatus=message;
     if(state){
       state.layer.removeAttribute('data-to-map-expand');
@@ -3971,8 +3941,13 @@ input[type=checkbox]{accent-color:#858a93}
        Math.abs(r.width-l.width)>3||Math.abs(r.height-l.height)>3||Math.abs(r.left-l.left)>3||Math.abs(r.top-l.top)>3)return fail('Układ mapy ma inną geometrię. Nie zmieniono rozdzielczości.');
     const sx=p.width/(parent.offsetWidth||p.width),sy=p.height/(parent.offsetHeight||p.height);
     if(!sx||!sy||g.right-g.left<r.width-2||g.bottom-g.top<r.height-2)return fail('Brak bezpiecznej przestrzeni na większą mapę.');
-    if((g.right-g.left)*(g.bottom-g.top)<r.width*r.height*1.03){mapStatus='Pełna mapa aktywna';renderMenu();if(edgeCameraStartup){queueLayout();edgeCameraTick();}return;}
+    if((g.right-g.left)*(g.bottom-g.top)<r.width*r.height*1.03){mapStatus='Pełna mapa aktywna';renderMenu();if(edgeCameraBoot){queueLayout();edgeCameraTick();}return;}
     const before={w:canvas.width,h:canvas.height,ratioX:canvas.width/r.width,ratioY:canvas.height/r.height};
+    let beforeView=null;
+    if(edgeCameraBoot){try{
+      const v=engine.getCanvasViewSize();if(v)beforeView={width:Number(v.width),height:Number(v.height)};
+    }catch(_){}}
+    const early=!!edgeCameraBoot&&beforeView&&[beforeView.width,beforeView.height,before.w,before.h].every(v=>Number.isFinite(v)&&v>0);
     mapState={canvas,layer,before,ready:false};mapBusy=true;mapStatus='Sprawdzanie natywnej rozdzielczości…';renderMenu();
     layer.style.setProperty('--to-map-x',(g.left-p.left)/sx-parent.clientLeft+'px');
     layer.style.setProperty('--to-map-y',(g.top-p.top)/sy-parent.clientTop+'px');
@@ -3980,8 +3955,9 @@ input[type=checkbox]{accent-color:#858a93}
     layer.style.setProperty('--to-map-h',(g.bottom-g.top)/sy+'px');
     layer.setAttribute('data-to-map-expand','');
     window.dispatchEvent(new Event('resize'));
-    mapTimer=setTimeout(()=>{
-      if(!mapState||mapState.canvas!==canvas)return;
+    const expansion=mapState;let stableSignature='';
+    function validateExpansion(final){
+      if(!expansion||mapState!==expansion||mapState.ready)return false;
       const a=canvas.getBoundingClientRect(),ll=layer.getBoundingClientRect();
       let view=null;try{view=engine.getCanvasViewSize();}catch(_){}
       const grew=a.width*a.height>r.width*r.height*1.03&&canvas.width*canvas.height>before.w*before.h*1.03;
@@ -3989,10 +3965,44 @@ input[type=checkbox]{accent-color:#858a93}
       const screen=screenBox();
       const stillSameScreen=Math.abs(g.right-screen.right)<3&&Math.abs(g.bottom-screen.bottom)<3&&Math.abs(g.left-screen.left)<3&&Math.abs(g.top-screen.top)<3;
       const fit=Math.abs(a.width-ll.width)<3&&Math.abs(a.height-ll.height)<3&&Math.abs(a.left-ll.left)<3&&Math.abs(a.top-ll.top)<3;
-      if(!stillSameScreen){rollbackMap('Dostosowywanie mapy do okna…',true);scheduleFullMap(200);queueLayout();return;}
-      if(!canvas.isConnected||!view||!grew||!scaleOk||!fit){rollbackMap('Silnik nie powiększył mapy poprawnie. Przywrócono oryginał.',true);queueLayout();return;}
-      mapState.ready=true;mapBusy=false;ensureNativeMapDropHook();mapStatus='Pełna mapa aktywna';renderMenu();queueLayout();if(edgeCameraStartup)edgeCameraTick();
-    },900);
+      if(!stillSameScreen){
+        stableSignature='';
+        if(final){rollbackMap('Dostosowywanie mapy do okna…',true);scheduleFullMap(200);queueLayout();}
+        return false;
+      }
+      if(!canvas.isConnected||!view||!grew||!scaleOk||!fit){
+        stableSignature='';
+        if(final){rollbackMap('Silnik nie powiększył mapy poprawnie. Przywrócono oryginał.',true);queueLayout();}
+        return false;
+      }
+      if(!final){
+        // Only acknowledge the resize early if NI's actual logical view
+        // grew with its bitmap, at the same scale as before. Two identical
+        // measurements avoid accepting the intermediate CSS-only resize.
+        const vw=Number(view.width),vh=Number(view.height);
+        const logicalOk=early&&vw>0&&vh>0&&vw*vh>beforeView.width*beforeView.height*1.03&&
+          Math.abs(vw/canvas.width/(beforeView.width/before.w)-1)<.025&&
+          Math.abs(vh/canvas.height/(beforeView.height/before.h)-1)<.025;
+        if(!logicalOk){stableSignature='';return false;}
+        const sig=[canvas.width,canvas.height,a.width,a.height,vw,vh].join('/');
+        if(sig!==stableSignature){stableSignature=sig;return false;}
+      }
+      clearTimeout(mapTimer);clearTimeout(mapProbeTimer);mapTimer=mapProbeTimer=0;
+      mapState.ready=true;mapBusy=false;ensureNativeMapDropHook();mapStatus='Pełna mapa aktywna';renderMenu();queueLayout();if(edgeCameraBoot)edgeCameraTick();
+      return true;
+    }
+    // Preserve the established 900 ms rollback deadline. During startup
+    // probe only a few times, and finish early on actual native readiness.
+    mapTimer=setTimeout(()=>validateExpansion(true),900);
+    if(early){
+      const delays=[20,25,40,65,100,150,200,200];let attempt=0;
+      const probe=()=>{
+        mapProbeTimer=0;
+        if(mapState!==expansion||!mapBusy||validateExpansion(false))return;
+        if(attempt<delays.length)mapProbeTimer=setTimeout(probe,delays[attempt++]);
+      };
+      mapProbeTimer=setTimeout(probe,delays[attempt++]);
+    }
   }
   if(document.documentElement)boot();else {const early=new MutationObserver(()=>{if(document.documentElement){early.disconnect();boot();}});early.observe(document,{childList:true});}
 })();
