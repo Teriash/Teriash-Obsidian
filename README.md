@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.17 (alpha)
+# Teriash Obsidian — v0.2.18 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -18,6 +18,28 @@ wskazywały na nieprawidłową nazwę repozytorium. Zainstaluj v0.2.15 ręcznie
 z powyższego linku, aby naprawić również zapisane metadane aktualizacji.
 Kolejne wersje publikuj pod identyczną nazwą pliku, zwiększając numer
 `@version`. W Tampermonkey pozostaw włączone sprawdzanie aktualizacji.
+
+## Zmiany w v0.2.18 — kamera od pierwszej klatki
+- Podczas pierwszego montowania canvasu motyw przygotowuje pełny widok
+  wcześniej, bez dodatkowego oczekiwania na okresowy timer po finalnym
+  pomiarze widgetów. Pierwsze pokazanie mapy następuje po natywnym
+  przeliczeniu offsetu i ustabilizowaniu początkowego celu kamery.
+- Tylko bitmapa mapy pozostaje chwilowo ukryta w trakcie przygotowania;
+  natywny ekran ładowania, HUD i okna pozostają bez zmian. Dwie kolejne
+  klatki przeglądarki dają silnikowi czas na wyrenderowanie docelowego
+  obszaru przed odsłonięciem mapy.
+- Zabezpieczenie przywraca widok po maksymalnie 2,8 s od zauważenia
+  gotowości silnika (i najpóźniej 8 s od montowania canvasu), a także po
+  wyłączeniu motywu lub kamery i w razie niezgodności. Nie ukrywa mapy
+  podczas zwykłego chodzenia.
+- Algorytm kamery z potwierdzonej wersji 0.2.17, rozmiary mapy, obsługa
+  przedmiotów, kliknięcia i rozmieszczenie paneli są bez zmian.
+
+Testy symulacyjne obejmują pierwsze odsłonięcie po poprawnym przesunięciu,
+oczekiwanie na układ, gotowość mapy i cel kamery, środek mapy bez
+przesunięcia, zmianę geometrii w trakcie inicjalizacji, wyłączenie opcji,
+inny zoom, błąd konwersji i oba limity czasu. Wymaga potwierdzenia po
+odświeżeniu zalogowanej gry.
 
 ## Zmiany w v0.2.17 — natywne ograniczenia kamery
 - Zastąpiono eksperymentalne przesuwanie warstwy CSS mechanizmem opartym na
