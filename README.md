@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.19 (alpha)
+# Teriash Obsidian — v0.2.20 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -18,6 +18,29 @@ wskazywały na nieprawidłową nazwę repozytorium. Zainstaluj v0.2.15 ręcznie
 z powyższego linku, aby naprawić również zapisane metadane aktualizacji.
 Kolejne wersje publikuj pod identyczną nazwą pliku, zwiększając numer
 `@version`. W Tampermonkey pozostaw włączone sprawdzanie aktualizacji.
+
+## Zmiany w v0.2.20 — lekki start klienta
+- Podczas natywnego ładowania gry motyw pozostawia aktywny wczesny CSS,
+  lecz wstrzymuje własne przebudowy HUD-u, wyszukiwanie i stylowanie okien,
+  zmianę rozmiaru mapy oraz timer kamery. Nie ukrywa ani nie blokuje mapy.
+- Zamiast równoległych szybkich prób działa jedna lekka kontrola
+  `Engine.allInit` i gotowości mapy co 120 ms. Po gotowości uruchamia
+  standardowe funkcje jednorazowo. Uwzględniono ograniczony czas
+  oczekiwania na flagę obrazu (1 s od gotowości silnika) oraz mechanizm
+  awaryjny dla innego klienta (12 s); dotyczy to wyłącznie uruchamiania
+  motywu, nie widoczności ani ładowania gry.
+- Ograniczono liczbę wczesnych prób weryfikacji powiększonego widoku.
+  Przed gotowością silnika dodatek nie wysyła własnego zdarzenia resize.
+- Natywne przeliczanie kamery, układ Core, działanie ekwipunku i widgetów
+  oraz adresy aktualizacji pozostają bez zmian. Kamera i przebudowany
+  HUD mogą zostać zastosowane tuż po pierwszym natywnym obrazie mapy;
+  priorytetem jest nieprzeszkadzanie w ładowaniu klienta.
+
+Testy symulacyjne potwierdzają brak kosztownych operacji dodatku w
+trakcie inicjalizacji, jednorazowe uruchomienie funkcji po gotowości,
+fallback dla map z cache i starszego klienta, anulowanie, prawidłowy
+offset i cofnięcie kamery. Rzeczywisty czas ładowania zależy też od
+serwera, mapy, grafiki i pozostałych dodatków; wymaga pomiaru w grze.
 
 ## Zmiany w v0.2.19 — szybkie ładowanie mapy
 - Całkowicie usunięto ukrywanie canvasu z v0.2.18. Gra wyświetla mapę
