@@ -1,4 +1,4 @@
-# Teriash Obsidian — v0.2.20 (alpha)
+# Teriash Obsidian — v0.2.21 (alpha)
 
 Osobny, minimalistyczny motyw Nowego Interfejsu Margonem. Nie wymaga Galaxy, nie
 nadpisuje jego ustawień i nie modyfikuje plików gry. Zachowuje oryginalne mechaniki,
@@ -18,6 +18,36 @@ wskazywały na nieprawidłową nazwę repozytorium. Zainstaluj v0.2.15 ręcznie
 z powyższego linku, aby naprawić również zapisane metadane aktualizacji.
 Kolejne wersje publikuj pod identyczną nazwą pliku, zwiększając numer
 `@version`. W Tampermonkey pozostaw włączone sprawdzanie aktualizacji.
+
+## Zmiany w v0.2.21 — wcześniejszy start kamery
+- Zachowano lekki start HUD-u z v0.2.20, ale natywny mechanizm kamery
+  przygotowywany jest wcześniej, niezależnie od ładowania grafiki
+  i przebudowy widgetów. Gdy pełny natywny viewport jest już gotowy,
+  pierwsze poprawne przeliczenie NI może zastosować marginesy w tej
+  samej aktualizacji.
+- Motyw zapamiętuje wyłącznie geometrię okna, ustawień układu i czterech
+  marginesów. Na następnym uruchomieniu wykorzystuje te wymiary, tylko
+  gdy aktualna rozdzielczość, skala i konfiguracja są zgodne.
+  Nie zapisuje danych postaci, współrzędnych bohatera ani mapy.
+- Gdy rozmiar lub ustawienia się zmienią, mierzy bieżący układ ponownie.
+  Pierwsze uruchomienie tej wersji przygotowuje profil do kolejnego
+  odświeżenia. Natychmiast po weryfikacji pełnego widoku inicjalizuje
+  kamerę; jeśli natywny resize nie jest jeszcze gotowy, zachowuje
+  istniejące zabezpieczenia.
+- Pojedynczą próbę powiększenia mapy można wykonać już przy
+  `Engine.allInit`, bez czekania na obraz i bez rejestracji przedmiotów
+  czy przebudowy HUD-u w tym momencie. Skrócono pierwszą kontrolę resize,
+  zachowując konieczność dwóch zgodnych wyników.
+- Nie zasłania ani nie opóźnia wyświetlania mapy. Lekka kontrola
+  na początku uruchomienia ma limit 4 s; kończy się wcześniej, gdy
+  kamera jest przygotowana. Nie zmieniono algorytmu kamery, focusu
+  bohatera, obsługi przedmiotów ani układu widgetów.
+
+Testy symulacyjne potwierdzają zastosowanie zapamiętanych marginesów
+w pierwszym natywnym przeliczeniu, pomiar przy niezgodnym profilu
+bez rekurencyjnego resize, zapis/odczyt i cofnięcie zmian. Pierwsza
+widoczna klatka w konkretnym kliencie zależy od gotowości jego
+canvasu; nie testowano zalogowanej gry.
 
 ## Zmiany w v0.2.20 — lekki start klienta
 - Podczas natywnego ładowania gry motyw pozostawia aktywny wczesny CSS,
